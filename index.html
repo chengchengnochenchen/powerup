@@ -113,7 +113,7 @@
             <!-- 下方悬浮窗：团建与心动数据 -->
             <div class="hover-card" id="goalHoverBoxBottom">
                 <div class="color-deep-orange">
-                    团建总电力：<span id="hoverTeamPower">计算中...</span>
+                    团建总电力：<span id="hoverTeamPower">计算中...</span> <span id="hoverTeamGoalDiff" style="font-size: 14px;"></span>
                 </div>
                 <div class="color-light-orange">
                     今日团建增幅：<span id="hoverTodayTeamDelta">计算中...</span>
@@ -172,6 +172,7 @@
 
     <script>
         const CACHE_BUSTER = 'v=' + new Date().getTime();
+        const TEAM_TARGET = 55000000; // 团建目标值
 
         let globalDataMap = {}; 
         let globalAllRows = [];
@@ -243,7 +244,17 @@
                 document.getElementById('hoverTodayTotal').innerText = formatNum(selTotal);
             }
 
+            // 更新团建总电力及差值
             document.getElementById('hoverTeamPower').innerText = formatNum(latestPower);
+            const goalDiffEl = document.getElementById('hoverTeamGoalDiff');
+            if (latestPower >= TEAM_TARGET) {
+                goalDiffEl.innerHTML = `(已达成目标)`;
+                goalDiffEl.style.color = '#e74c3c';
+            } else {
+                const diff = TEAM_TARGET - latestPower;
+                goalDiffEl.innerHTML = `(离团建目标差 ${formatNum(diff)})`;
+                goalDiffEl.style.color = '#888';
+            }
 
             const todayTeamDelta = getSeriesData(selectedChartDate, 'powerDelta').reduce((a,b)=>a+(b||0),0);
             document.getElementById('hoverTodayTeamDelta').innerText = formatNum(todayTeamDelta);
