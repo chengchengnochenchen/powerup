@@ -12,23 +12,37 @@
         /* 标题 */
         .page-header { text-align: center; color: #D35400; font-size: 20px; font-weight: bold; margin-bottom: 10px; margin-top: 10px; }
 
-        /* 固定显示的数据面板 */
-        .hover-box { 
-            background: rgba(255, 255, 255, 0.98); border: 1px solid #FFB27A; border-radius: 12px; 
-            box-shadow: 0 4px 15px rgba(0,0,0,0.08); padding: 18px 15px; width: 100%; max-width: 380px; 
-            margin: 0 auto 15px auto; text-align: left; box-sizing: border-box;
+        /* 悬浮窗容器（排列两个卡片） */
+        .hover-container {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            width: 100%;
+            max-width: 380px;
+            margin: 0 auto 15px auto;
         }
-        
-        /* 统一的基础样式 */
-        .hover-box > div { text-align: center; margin-bottom: 6px; }
-        .hover-box > div:last-child { margin-bottom: 0; }
+
+        /* 单个悬浮窗卡片样式 */
+        .hover-card { 
+            background: rgba(255, 255, 255, 0.98); 
+            border: 1px solid #FFB27A; 
+            border-radius: 12px; 
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08); 
+            padding: 15px; 
+            text-align: center; 
+            box-sizing: border-box;
+        }
+
+        /* 统一的数据行基础样式 */
+        .hover-card > div { margin-bottom: 6px; font-weight: bold; }
+        .hover-card > div:last-child { margin-bottom: 0; }
 
         /* ======== 颜色错开配置 ======== */
-        .color-deep-pink { font-size: 19px; font-weight: bold; color: #D81B60; }     /* 发电总值 - 深粉色 */
-        .color-light-pink { font-size: 17px; font-weight: bold; color: #FF69B4; }    /* 今日总增幅 - 浅粉色 */
-        .color-deep-orange { font-size: 16px; font-weight: bold; color: #D35400; }   /* 团建总电力 - 深橙色 */
-        .color-light-orange { font-size: 16px; font-weight: bold; color: #FFA07A; }  /* 团建增幅 - 浅橙色 */
-        .color-heart-pink { font-size: 16px; font-weight: bold; color: #C2185B; }    /* 心动人数 - 心动粉色 */
+        .color-deep-pink { font-size: 19px; color: #D81B60; }     /* 发电总值 - 深粉色 */
+        .color-light-pink { font-size: 16px; color: #FF69B4; }    /* 今日总增幅 - 浅粉色 */
+        .color-deep-orange { font-size: 18px; color: #D35400; }   /* 团建总电力 - 深橙色 */
+        .color-light-orange { font-size: 16px; color: #FFA07A; }  /* 今日团建增幅 - 浅橙色 */
+        .color-heart-pink { font-size: 16px; color: #FF4081; }    /* 今日心动人数 - 粉嫩桃花粉 */
 
         /* 统一图表上方的日期选择栏 */
         .chart-toolbar {
@@ -84,22 +98,29 @@
         
         <div class="page-header">电力值数据追踪 · 心动团建</div>
         
-        <!-- 数据面板：应用全新的错开颜色类名 -->
-        <div class="hover-box" id="goalHoverBox">
-            <div class="color-deep-pink">
-                发电总值：<span id="hoverLatestTotal">计算中...</span>
+        <!-- 拆分为上下两个悬浮窗 -->
+        <div class="hover-container">
+            <!-- 上方悬浮窗：发电数据 -->
+            <div class="hover-card" id="goalHoverBoxTop">
+                <div class="color-deep-pink">
+                    发电总值：<span id="hoverLatestTotal">计算中...</span>
+                </div>
+                <div class="color-light-pink">
+                    今日总增幅：<span id="hoverTodayTotal">计算中...</span>
+                </div>
             </div>
-            <div class="color-light-pink">
-                今日总增幅：<span id="hoverTodayTotal">计算中...</span>
-            </div>
-            <div class="color-deep-orange">
-                团建总电力：<span id="hoverTeamPower">计算中...</span>
-            </div>
-            <div class="color-light-orange">
-                今日团建增幅：<span id="hoverTodayTeamDelta">计算中...</span>
-            </div>
-            <div class="color-heart-pink">
-                今日心动人数：<span id="hoverTodayHeart">计算中...</span>
+
+            <!-- 下方悬浮窗：团建与心动数据 -->
+            <div class="hover-card" id="goalHoverBoxBottom">
+                <div class="color-deep-orange">
+                    团建总电力：<span id="hoverTeamPower">计算中...</span>
+                </div>
+                <div class="color-light-orange">
+                    今日团建增幅：<span id="hoverTodayTeamDelta">计算中...</span>
+                </div>
+                <div class="color-heart-pink">
+                    今日心动人数：<span id="hoverTodayHeart">计算中...</span>
+                </div>
             </div>
         </div>
 
@@ -428,7 +449,7 @@
                     name: `${targetDate.substring(5)} (心动: ${formatNum(heartTargetLast)})`, 
                     type: 'line', 
                     data: getSeriesData(targetDate, 'heart'), 
-                    itemStyle: { color: '#FF1493' }, 
+                    itemStyle: { color: '#FF4081' }, 
                     lineStyle: { width: 2.5 } 
                 });
             }
@@ -438,7 +459,7 @@
                     name: `${prevDateStr.substring(5)} (心动: ${formatNum(heartPrevLast)})`, 
                     type: 'line', 
                     data: getSeriesData(prevDateStr, 'heart'), 
-                    itemStyle: { color: '#FF69B4' }, 
+                    itemStyle: { color: '#FF80AB' }, 
                     lineStyle: { width: 2 } 
                 });
             }
