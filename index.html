@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>电力值数据追踪</title>
+    <title>电力值数据追踪 · 心动团建</title>
     <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
     <style>
         body { margin: 0; padding: 8px; background-color: #f5f5f5; font-family: -apple-system, sans-serif; display: flex; flex-direction: column; align-items: center; overflow-x: hidden; }
@@ -62,19 +62,20 @@
         .table-scroll-box::-webkit-scrollbar-thumb { background: #ffd8b8; border-radius: 4px; }
         .table-scroll-box::-webkit-scrollbar-track { background: transparent; }
 
-        table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 600px; table-layout: fixed; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 700px; table-layout: fixed; }
         th { background-color: #fdf2e9; color: #d35400; font-weight: bold; text-align: left; font-size: 12px; padding: 12px 10px; position: sticky; top: 0; z-index: 10; white-space: nowrap; }
         td { padding: 14px 10px; text-align: left; border-bottom: 1px solid #f5f5f5; white-space: nowrap; transition: background 0.2s; }
-        th:first-child, td:first-child { width: 22%; color: #888; font-size: 12px; position: sticky; left: 0; background: white; z-index: 5; box-shadow: 2px 0 5px -2px rgba(0,0,0,0.05); }
+        th:first-child, td:first-child { width: 15%; color: #888; font-size: 12px; position: sticky; left: 0; background: white; z-index: 5; box-shadow: 2px 0 5px -2px rgba(0,0,0,0.05); }
         th:first-child { background: #fdf2e9; z-index: 15; color: #d35400; }
 
         tbody tr:nth-child(even) td { background-color: #fafafa; }
         tbody tr:nth-child(even) td:first-child { background-color: #fafafa; }
         tbody tr:hover td { background-color: #fff8f3 !important; }
 
-        .val-total, .val-people, .up, .down { font-weight: bold; font-family: 'Courier New', Courier, monospace; font-size: 14px; } 
+        .val-total, .val-people, .val-heart, .up, .down { font-weight: bold; font-family: 'Courier New', Courier, monospace; font-size: 14px; } 
         .val-total { color: #333; } 
         .val-people { color: #D81B60; }
+        .val-heart { color: #E91E63; }
         .up { color: #e74c3c; }
         .down { color: #27ae60; }
     </style>
@@ -82,9 +83,9 @@
 <body>
     <div class="container">
         
-        <div class="page-header">电力值数据追踪</div>
+        <div class="page-header">电力值数据追踪 · 心动团建</div>
         
-        <!-- 精简后的面板 -->
+        <!-- 数据面板 -->
         <div class="hover-box" id="goalHoverBox">
             <div class="top-total">
                 发电总值：<span id="hoverLatestTotal">计算中...</span>
@@ -111,15 +112,18 @@
                                 <th>时间</th>
                                 <th>总电力值</th>
                                 <th>总电增幅</th>
-                                <th>发电总人数</th>
-                                <th>人数增幅</th>
+                                <th>团建电力值</th>
+                                <th>电力值增幅</th>
+                                <th>今日心动人数</th>
+                                <th>心动增幅</th>
                             </tr>
                         </thead>
-                        <tbody><tr><td colspan="5" style="text-align:center;">数据加载中...</td></tr></tbody>
+                        <tbody><tr><td colspan="7" style="text-align:center;">数据加载中...</td></tr></tbody>
                     </table>
                 </div>
             </div>
 
+            <!-- 实时追踪：总电力值增幅趋势 -->
             <div class="card">
                 <div class="title">
                     总电力值增幅趋势
@@ -128,14 +132,28 @@
                 <div class="diff-badge" id="compareBadge">计算中...</div>
                 <div class="chart-wrapper" id="chartNewTotalDelta"></div>
             </div>
+
+            <!-- 新增：实时追踪-团建电力值增幅趋势 -->
+            <div class="card">
+                <div class="title">团建电力值增幅趋势（实时）</div>
+                <div class="chart-wrapper" id="chartNewPowerDelta"></div>
+            </div>
+
+            <!-- 新增：实时追踪-今日心动人数趋势 -->
+            <div class="card">
+                <div class="title">今日心动人数趋势（实时）</div>
+                <div class="chart-wrapper" id="chartNewHeart"></div>
+            </div>
             
         </div>
 
         <div id="tab-history" class="tab-content">
+            <!-- 历史留档：心动人数 -->
             <div class="card">
                 <div class="title">心动人数（历史留档）</div>
                 <div class="chart-wrapper" id="chartHistHeart"></div>
             </div>
+            <!-- 历史留档：团建电力增幅 -->
             <div class="card">
                 <div class="title">团建电力增幅（历史留档）</div>
                 <div class="chart-wrapper" id="chartHistPower"></div>
@@ -155,6 +173,8 @@
 
         const charts = {
             newTotalDelta: echarts.init(document.getElementById('chartNewTotalDelta')),
+            newPowerDelta: echarts.init(document.getElementById('chartNewPowerDelta')),
+            newHeart: echarts.init(document.getElementById('chartNewHeart')),
             histHeart: echarts.init(document.getElementById('chartHistHeart')),
             histPower: echarts.init(document.getElementById('chartHistPower'))
         };
@@ -302,6 +322,7 @@
                 if(allDates.length > 0) {
                     todayTotalDeltaGlobal = getSeriesData(allDates[0], 'totalDelta').reduce((a,b)=>a+(b||0),0);
                     
+                    // 表格改为最新10条，字段替换
                     renderLiveTable(globalAllRows.slice(-10).reverse());
                     
                     const selector = document.getElementById('dateSelector');
@@ -327,26 +348,32 @@
                 }
             });
 
+        // 表格列：时间、总电力值、总电增幅、团建电力值、电力值增幅、今日心动人数、心动增幅
         function renderLiveTable(latestRows) {
             const tbody = document.querySelector('#liveDataTable tbody');
             tbody.innerHTML = '';
             if (latestRows.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#999; padding:20px;">暂无数据</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#999; padding:20px;">暂无数据</td></tr>';
                 return;
             }
             latestRows.forEach(row => {
                 const tr = document.createElement('tr');
+                // heart = 心动人数（今日心动人数）， heartDelta = 心动增幅
+                // power = 团建电力值， powerDelta = 电力值增幅
                 tr.innerHTML = `
                     <td>${row.rawTime}</td>
                     <td class="val-total">${formatNum(row.totalPower)}</td>
                     <td>${formatDelta(row.totalDelta)}</td>
-                    <td class="val-people">${formatNum(row.people)}</td>
-                    <td>${formatDelta(row.peopleDelta)}</td>
+                    <td class="val-people">${formatNum(row.power)}</td>
+                    <td>${formatDelta(row.powerDelta)}</td>
+                    <td class="val-heart">${formatNum(row.heart)}</td>
+                    <td>${formatDelta(row.heartDelta)}</td>
                 `;
                 tbody.appendChild(tr);
             });
         }
 
+        // 实时追踪：原有总电增幅 + 新增团建电力增幅 + 今日心动人数
         function renderNewTab(targetDate) {
             const prevDateStr = new Date(new Date(targetDate).getTime() - 86400000).toISOString().split('T')[0];
             
@@ -390,14 +417,62 @@
                 series: series
             });
 
+            // 总电力值增幅趋势（原有）
             let seriesTD = [];
             if (globalDataMap[targetDate]) seriesTD.push({ name: `${targetDate.substring(5)} (总计: ${formatNum(totalDeltaTarget)})`, type: 'line', data: getSeriesData(targetDate, 'totalDelta'), itemStyle: { color: '#FF8C42' }, lineStyle: { width: 2.5 } });
             if (globalDataMap[prevDateStr]) seriesTD.push({ name: `${prevDateStr.substring(5)} (总计: ${formatNum(totalDeltaPrev)})`, type: 'line', data: getSeriesData(prevDateStr, 'totalDelta'), itemStyle: { color: '#FFB3C6' }, lineStyle: { width: 2 } });
             if (globalDataMap[fixedBestDate] && targetDate !== fixedBestDate && prevDateStr !== fixedBestDate) {
                 seriesTD.push({ name: `${fixedBestDate.substring(5)} (最佳: ${formatNum(bestTotalDelta)})`, type: 'line', data: getSeriesData(fixedBestDate, 'totalDelta'), itemStyle: { color: '#FFDAB9' }, lineStyle: { width: 1.5, type: [4, 2] } });
             }
-            
             charts.newTotalDelta.setOption(getOption(seriesTD, '总电增幅'), true);
+
+            // 新增：团建电力值增幅趋势（目标日期 + 前一天）
+            let seriesPowerDelta = [];
+            if (globalDataMap[targetDate]) {
+                const powerDeltaTargetSum = getSeriesData(targetDate, 'powerDelta').reduce((a,b)=>a+(b||0),0);
+                seriesPowerDelta.push({ 
+                    name: `${targetDate.substring(5)} (团建增幅: ${formatNum(powerDeltaTargetSum)})`, 
+                    type: 'line', 
+                    data: getSeriesData(targetDate, 'powerDelta'), 
+                    itemStyle: { color: '#3498db' }, 
+                    lineStyle: { width: 2.5 } 
+                });
+            }
+            if (globalDataMap[prevDateStr]) {
+                const powerDeltaPrevSum = getSeriesData(prevDateStr, 'powerDelta').reduce((a,b)=>a+(b||0),0);
+                seriesPowerDelta.push({ 
+                    name: `${prevDateStr.substring(5)} (团建增幅: ${formatNum(powerDeltaPrevSum)})`, 
+                    type: 'line', 
+                    data: getSeriesData(prevDateStr, 'powerDelta'), 
+                    itemStyle: { color: '#85C1E9' }, 
+                    lineStyle: { width: 2 } 
+                });
+            }
+            charts.newPowerDelta.setOption(getOption(seriesPowerDelta, '团建电力增幅'), true);
+
+            // 新增：今日心动人数趋势（目标日期 + 前一天）
+            let seriesHeart = [];
+            if (globalDataMap[targetDate]) {
+                const heartTargetLast = getSeriesData(targetDate, 'heart')[24] || getSeriesData(targetDate, 'heart')[23] || 0;
+                seriesHeart.push({ 
+                    name: `${targetDate.substring(5)} (心动: ${formatNum(heartTargetLast)})`, 
+                    type: 'line', 
+                    data: getSeriesData(targetDate, 'heart'), 
+                    itemStyle: { color: '#E91E63' }, 
+                    lineStyle: { width: 2.5 } 
+                });
+            }
+            if (globalDataMap[prevDateStr]) {
+                const heartPrevLast = getSeriesData(prevDateStr, 'heart')[24] || getSeriesData(prevDateStr, 'heart')[23] || 0;
+                seriesHeart.push({ 
+                    name: `${prevDateStr.substring(5)} (心动: ${formatNum(heartPrevLast)})`, 
+                    type: 'line', 
+                    data: getSeriesData(prevDateStr, 'heart'), 
+                    itemStyle: { color: '#F1948A' }, 
+                    lineStyle: { width: 2 } 
+                });
+            }
+            charts.newHeart.setOption(getOption(seriesHeart, '心动人数'), true);
         }
 
         function renderHistoryTab() {
