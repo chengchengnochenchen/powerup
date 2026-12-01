@@ -7,12 +7,68 @@ from playwright.async_api import async_playwright
 
 # ============ 配置 ============
 URL_POWER = "https://y.qq.com/tmead/promotion/h5/powering/1793152992875?_hidehd=1&_miniplayer=1&adtag=share_task&singerId=6665073&p_share=w2pZEizuC5V-xTHRIivoTwD_5f_DMRfGNgTtS7isP_4&hosteuin=oiEqow6FoiCA7n**&ADTAG=wxfshare"
+URL_TEAM = "https://y.qq.com/tmead/promotion/h5/team-activity/detail?_hidehd=1&_miniplayer=1&adtag=ccsszd&singerId=6665073&activityId=17950803893335&searchid=126207998870504291,&hosteuin=7wEPNKcz7ioi&ADTAG=wxfshare"
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CSV_FILE = os.path.join(BASE_DIR, "power_data.csv")
 
 
 # ============ 抓取与存储 ============
+def parse_num(text):
+    if not text: return None
+    m = re.search(r"[\d,]+", str(text))
+    return int(m.group(0).replace(",", "")) if m else None
+
+
+async def scrape_team(page):
+    """抓取团建电力值"""
+    result = {"团建电力值": None}
+    max_retries = 5
+
+    for attempt in range(max_retries):
+        try:
+            print(f"🎯 第 {attempt + 1}/{max_retries} 次尝试抓取团建电力...")
+            await page.goto(URL_TEAM, wait_until="domcontentloaded", timeout=90000)
+
+            try:
+                await page.wait_for_selector("body", timeout=15000)
+            except:
+                pass
+
+            await page.wait_for_timeout(3000)
+
+            try:
+                body_text = await page.locator("body").inner_text()
+
+                # 方式1：匹配 "数字/数字" 格式（如 1,234/5,678）
+                matches = re.findall(r"(\d{1,3}(?:,\d{3})+)\s*/\s*(\d{1,3}(?:,\d{3})+)", body_text)
+                if matches:
+                    best = max(matches, key=lambda x: int(x[0].replace(",", "")))
+                    result["团建电力值"] = int(best[0].replace(",", ""))
+                else:
+                    # 方式2：直接搜索"团建电力"相关文字后的数字
+                    team_match = re.search(r"团建电力[^\d]*([\d,]+)", body_text)
+                    if team_match:
+                        result["团建电力值"] = int(team_match.group(1).replace(",", ""))
+
+            except Exception as parse_e:
+                print(f"  解析异常: {parse_e}")
+
+            if result["团建电力值"] is not None:
+                print(f"✅ 团建电力抓取成功！团建电力值: {result['团建电力值']}")
+                return result
+            else:
+                print(f"⚠️ 第 {attempt + 1} 次抓取团建电力异常，准备重试...")
+                await page.reload()
+                await page.wait_for_timeout(10000)
+
+        except Exception as e:
+            print(f"⚠️ 第 {attempt + 1} 次抓取团建电力异常: {e}")
+            await page.wait_for_timeout(10000)
+
+    return result
+
+
 async def scrape_power(page):
     result = {"总电力值": None, "发电总人数": None}
     max_retries = 5
@@ -82,7 +138,7 @@ def get_prev_hour_record(curr_dt, all_rows):
         prev_hour_str = fmt_no_pad(prev_hour_dt)
 
         for row in reversed(all_rows):
-            if not row or len(row) < 9:
+            if not row or len(row) < 11:
                 continue
             if row[0].startswith(prev_hour_str):
                 return row
@@ -100,9 +156,8 @@ def append_csv(row_dict):
     formatted_time = f"{curr_dt.year}/{curr_dt.month}/{curr_dt.day} {curr_dt.hour:02d}:{curr_dt.minute:02d}"
     prev_row = get_prev_hour_record(curr_dt, all_rows)
 
-    def calc_delta(curr_val, col_idx, heart_special=False):
+    def calc_delta(curr_val, col_idx):
         if curr_val is None: return ""
-        if heart_special and curr_dt.hour == 1: return int(curr_val)
         if prev_row is None: return ""
         try:
             prev_val_str = prev_row[col_idx]
@@ -111,20 +166,18 @@ def append_csv(row_dict):
         except:
             return ""
 
-    # 团建数据留空
-    heart_delta = ""
-    power_delta = ""
-
-    # 抓取的总电和人数正常计算增幅
-    total_delta = calc_delta(row_dict["总电力值"], 5, heart_special=False)
-    people_delta = calc_delta(row_dict["发电总人数"], 7, heart_special=False)
+    # 计算总电力和人数的增幅
+    total_delta = calc_delta(row_dict.get("总电力值"), 6)
+    people_delta = calc_delta(row_dict.get("发电总人数"), 8)
+    # 计算团建电力的增幅
+    team_delta = calc_delta(row_dict.get("团建电力值"), 4)
 
     row = [
         formatted_time,
-        "", heart_delta,
-        "", power_delta,
-        row_dict["总电力值"] or "", total_delta,
-        row_dict["发电总人数"] or "", people_delta,
+        "", "",                           # 心动人数1, 增幅（留空）
+        row_dict.get("团建电力值") or "", team_delta,   # 团建电力值1, 增幅
+        row_dict.get("总电力值") or "", total_delta,    # 总电力值, 增幅
+        row_dict.get("发电总人数") or "", people_delta, # 发电总人数, 增幅
     ]
 
     with open(CSV_FILE, "a", encoding="utf-8-sig", newline="") as f:
@@ -148,13 +201,20 @@ async def run_once():
         page = await context.new_page()
 
         data = {"时间": now_bj.strftime("%Y-%m-%d %H:%M:%S")}
+
+        # 先抓取团建电力
+        team = await scrape_team(page)
+        data["团建电力值"] = team["团建电力值"]
+
+        # 再抓取总电力和人数
         pwr = await scrape_power(page)
         data["总电力值"] = pwr["总电力值"]
         data["发电总人数"] = pwr["发电总人数"]
+
         await browser.close()
 
-    if data["总电力值"] is None:
-        print("❌ 抓取失败：总电力值为空。")
+    if data["总电力值"] is None and data["团建电力值"] is None:
+        print("❌ 抓取失败：总电力值和团建电力值均为空。")
         return
 
     append_csv(data)
