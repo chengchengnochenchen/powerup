@@ -12,62 +12,71 @@ URL_TEAM = "https://y.qq.com/tmead/promotion/h5/team-activity/detail?_hidehd=1&_
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CSV_FILE = os.path.join(BASE_DIR, "power_data.csv")
 
-
 # ============ 抓取与存储 ============
 def parse_num(text):
     if not text: return None
     m = re.search(r"[\d,]+", str(text))
     return int(m.group(0).replace(",", "")) if m else None
 
-
 async def scrape_team(page):
-    """抓取团建电力值"""
-    result = {"团建电力值": None}
+    """抓取团建电力值 和 本团今日心动人数"""
+    result = {"团建电力值": None, "心动人数": None}
     max_retries = 5
 
     for attempt in range(max_retries):
         try:
-            print(f"🎯 第 {attempt + 1}/{max_retries} 次尝试抓取团建电力...")
+            print(f"🎯 第 {attempt + 1}/{max_retries} 次尝试抓取团建电力与心动...")
             await page.goto(URL_TEAM, wait_until="domcontentloaded", timeout=90000)
-
             try:
                 await page.wait_for_selector("body", timeout=15000)
             except:
                 pass
-
             await page.wait_for_timeout(3000)
 
             try:
                 body_text = await page.locator("body").inner_text()
 
-                # 方式1：匹配 "数字/数字" 格式（如 1,234/5,678）
+                # 1. 抓取团建电力值
                 matches = re.findall(r"(\d{1,3}(?:,\d{3})+)\s*/\s*(\d{1,3}(?:,\d{3})+)", body_text)
                 if matches:
                     best = max(matches, key=lambda x: int(x[0].replace(",", "")))
                     result["团建电力值"] = int(best[0].replace(",", ""))
                 else:
-                    # 方式2：直接搜索"团建电力"相关文字后的数字
                     team_match = re.search(r"团建电力[^\d]*([\d,]+)", body_text)
                     if team_match:
                         result["团建电力值"] = int(team_match.group(1).replace(",", ""))
 
+                # 2. 抓取心动人数 (匹配 "524人" 或 "本团今日心动")
+                # 方案A：找 "XXX人 本团今日心动"
+                heart_match = re.search(r"([\d,]+)\s*人\s*本团今日心动", body_text)
+                if heart_match:
+                    result["心动人数"] = int(heart_match.group(1).replace(",", ""))
+                else:
+                    # 方案B：直接找 "本团今日心动" 后面的数字
+                    heart_match2 = re.search(r"本团今日心动[^\d]*([\d,]+)", body_text)
+                    if heart_match2:
+                         result["心动人数"] = int(heart_match2.group(1).replace(",", ""))
+                    else:
+                        # 方案C：实在找不到，尝试找整个页面最大的非电力的单独数字（备用）
+                        # 仅作兜底，如果前面都失效了可以看看
+                        pass
+
             except Exception as parse_e:
                 print(f"  解析异常: {parse_e}")
 
-            if result["团建电力值"] is not None:
-                print(f"✅ 团建电力抓取成功！团建电力值: {result['团建电力值']}")
+            if result["团建电力值"] is not None and result["心动人数"] is not None:
+                print(f"✅ 抓取成功！团建电力值: {result['团建电力值']}, 心动人数: {result['心动人数']}")
                 return result
             else:
-                print(f"⚠️ 第 {attempt + 1} 次抓取团建电力异常，准备重试...")
+                print(f"⚠️ 第 {attempt + 1} 次抓取数据不完整，准备重试...")
                 await page.reload()
                 await page.wait_for_timeout(10000)
 
         except Exception as e:
-            print(f"⚠️ 第 {attempt + 1} 次抓取团建电力异常: {e}")
+            print(f"⚠️ 第 {attempt + 1} 次抓取异常: {e}")
             await page.wait_for_timeout(10000)
 
     return result
-
 
 async def scrape_power(page):
     result = {"总电力值": None, "发电总人数": None}
@@ -77,17 +86,14 @@ async def scrape_power(page):
         try:
             print(f"🎯 第 {attempt + 1}/{max_retries} 次尝试抓取电力及人数...")
             await page.goto(URL_POWER, wait_until="domcontentloaded", timeout=90000)
-
             try:
                 await page.wait_for_selector("body", timeout=15000)
             except:
                 pass
-
             await page.wait_for_timeout(4000)
 
             try:
                 body_text = await page.locator("body").inner_text()
-
                 nums = re.findall(r"\d{1,3}(?:,\d{3})+", body_text)
                 if nums:
                     result["总电力值"] = max(int(n.replace(",", "")) for n in nums)
@@ -116,7 +122,6 @@ async def scrape_power(page):
 
     return result
 
-
 def load_all_rows():
     if not os.path.exists(CSV_FILE): return [], []
     for enc in ("utf-8-sig", "utf-8", "gbk", "gb18030"):
@@ -128,7 +133,6 @@ def load_all_rows():
             continue
     return [], []
 
-
 def get_prev_hour_record(curr_dt, all_rows):
     def fmt_no_pad(dt_obj):
         return f"{dt_obj.year}/{dt_obj.month}/{dt_obj.day} {dt_obj.hour}"
@@ -138,12 +142,11 @@ def get_prev_hour_record(curr_dt, all_rows):
         prev_hour_str = fmt_no_pad(prev_hour_dt)
 
         for row in reversed(all_rows):
-            if not row or len(row) < 11:
+            if not row or len(row) < 9: # 注意这里改成了9，因为新格式是9列
                 continue
             if row[0].startswith(prev_hour_str):
                 return row
     return None
-
 
 def append_csv(row_dict):
     file_exists = os.path.exists(CSV_FILE)
@@ -166,28 +169,34 @@ def append_csv(row_dict):
         except:
             return ""
 
-    # 计算总电力和人数的增幅
+    # 原有字段的计算
     total_delta = calc_delta(row_dict.get("总电力值"), 6)
     people_delta = calc_delta(row_dict.get("发电总人数"), 8)
-    # 计算团建电力的增幅
     team_delta = calc_delta(row_dict.get("团建电力值"), 4)
+    # 新增：心动增幅的计算
+    heart_delta = calc_delta(row_dict.get("心动人数"), 2)
 
+    # 重点：重写 row 列表，严格按照前端需要的 9 列格式排列
     row = [
-        formatted_time,
-        "", "",                           # 心动人数1, 增幅（留空）
-        row_dict.get("团建电力值") or "", team_delta,   # 团建电力值1, 增幅
-        row_dict.get("总电力值") or "", total_delta,    # 总电力值, 增幅
-        row_dict.get("发电总人数") or "", people_delta, # 发电总人数, 增幅
+        formatted_time,                            # 0: 时间
+        row_dict.get("心动人数") or "",            # 1: 心动人数 (前端字段 heart)
+        heart_delta,                               # 2: 心动增幅 (前端字段 heartDelta)
+        row_dict.get("团建电力值") or "",          # 3: 团建电力值 (前端字段 power)
+        team_delta,                                # 4: 团建电力值增幅 (前端字段 powerDelta)
+        row_dict.get("总电力值") or "",            # 5: 总电力值 (前端字段 totalPower)
+        total_delta,                               # 6: 总电增幅 (前端字段 totalDelta)
+        row_dict.get("发电总人数") or "",          # 7: 发电总人数 (前端字段 people)
+        people_delta                               # 8: 人数增幅 (前端字段 peopleDelta)
     ]
 
     with open(CSV_FILE, "a", encoding="utf-8-sig", newline="") as f:
         writer = csv.writer(f)
         if not file_exists:
+            # 这里保持与前端代码完美对应的表头
             writer.writerow(
-                ["时间", "心动人数1", "增幅", "团建电力值1", "增幅", "总电力值", "增幅", "发电总人数", "增幅"])
+                ["时间", "心动人数", "心动增幅", "团建电力值", "电力值增幅", "总电力值", "总电增幅", "发电总人数", "人数增幅"])
         writer.writerow(row)
     print(f"✅ [{formatted_time}] 写入完成。\n")
-
 
 async def run_once():
     now_bj = datetime.now() + timedelta(hours=8)
@@ -202,11 +211,12 @@ async def run_once():
 
         data = {"时间": now_bj.strftime("%Y-%m-%d %H:%M:%S")}
 
-        # 先抓取团建电力
+        # 从团建页面抓取 团建电力值 和 心动人数
         team = await scrape_team(page)
         data["团建电力值"] = team["团建电力值"]
+        data["心动人数"] = team["心动人数"]
 
-        # 再抓取总电力和人数
+        # 从主页面抓取 总电力值和总人数
         pwr = await scrape_power(page)
         data["总电力值"] = pwr["总电力值"]
         data["发电总人数"] = pwr["发电总人数"]
@@ -218,7 +228,6 @@ async def run_once():
         return
 
     append_csv(data)
-
 
 if __name__ == "__main__":
     asyncio.run(run_once())
