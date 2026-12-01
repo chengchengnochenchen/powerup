@@ -15,17 +15,25 @@
         /* 固定显示的数据面板 */
         .hover-box { 
             background: rgba(255, 255, 255, 0.98); border: 1px solid #FFB27A; border-radius: 12px; 
-            box-shadow: 0 4px 15px rgba(0,0,0,0.08); padding: 20px 15px; width: 100%; max-width: 350px; 
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08); padding: 18px 15px; width: 100%; max-width: 380px; 
             margin: 0 auto 15px auto; text-align: left; box-sizing: border-box;
         }
         
         /* 大字样式 */
         .top-total { 
-            font-size: 20px; font-weight: bold; color: #FF69B4; text-align: center; margin-bottom: 15px; 
+            font-size: 18px; font-weight: bold; color: #FF69B4; text-align: center; margin-bottom: 8px; 
         }
         
         .hover-title { 
-            font-size: 20px; font-weight: bold; color: #D35400; text-align: center; margin-bottom: 0; 
+            font-size: 16px; font-weight: bold; color: #D35400; text-align: center; margin-bottom: 4px; 
+        }
+
+        .hover-sub { 
+            font-size: 15px; font-weight: bold; color: #2E86AB; text-align: center; margin-bottom: 3px; 
+        }
+
+        .hover-heart { 
+            font-size: 15px; font-weight: bold; color: #E91E63; text-align: center; margin-bottom: 0; 
         }
 
         /* Tab 样式 */
@@ -85,14 +93,22 @@
         
         <div class="page-header">电力值数据追踪 · 心动团建</div>
         
-        <!-- 数据面板 -->
+        <!-- 数据面板（新增团建总电力、今日团建增幅、今日心动人数） -->
         <div class="hover-box" id="goalHoverBox">
             <div class="top-total">
                 发电总值：<span id="hoverLatestTotal">计算中...</span>
             </div>
-            
             <div class="hover-title">
                 今日总增幅：<span id="hoverTodayTotal">计算中...</span>
+            </div>
+            <div class="hover-sub">
+                团建总电力：<span id="hoverTeamPower">计算中...</span>
+            </div>
+            <div class="hover-sub">
+                今日团建增幅：<span id="hoverTodayTeamDelta">计算中...</span>
+            </div>
+            <div class="hover-heart">
+                今日心动人数：<span id="hoverTodayHeart">计算中...</span>
             </div>
         </div>
 
@@ -123,7 +139,17 @@
                 </div>
             </div>
 
-            <!-- 实时追踪：总电力值增幅趋势 -->
+            <!-- 实时追踪：顺序调整为 团建电力值增幅 -> 今日心动人数 -> 总电力值增幅（最后） -->
+            <div class="card">
+                <div class="title">团建电力值增幅趋势（实时）</div>
+                <div class="chart-wrapper" id="chartNewPowerDelta"></div>
+            </div>
+
+            <div class="card">
+                <div class="title">今日心动人数趋势（实时）</div>
+                <div class="chart-wrapper" id="chartNewHeart"></div>
+            </div>
+
             <div class="card">
                 <div class="title">
                     总电力值增幅趋势
@@ -132,31 +158,22 @@
                 <div class="diff-badge" id="compareBadge">计算中...</div>
                 <div class="chart-wrapper" id="chartNewTotalDelta"></div>
             </div>
-
-            <!-- 新增：实时追踪-团建电力值增幅趋势 -->
-            <div class="card">
-                <div class="title">团建电力值增幅趋势（实时）</div>
-                <div class="chart-wrapper" id="chartNewPowerDelta"></div>
-            </div>
-
-            <!-- 新增：实时追踪-今日心动人数趋势 -->
-            <div class="card">
-                <div class="title">今日心动人数趋势（实时）</div>
-                <div class="chart-wrapper" id="chartNewHeart"></div>
-            </div>
             
         </div>
 
         <div id="tab-history" class="tab-content">
-            <!-- 历史留档：心动人数 -->
+            <!-- 历史留档也展示三张图：团建电力增幅、心动人数、总电力增幅 -->
+            <div class="card">
+                <div class="title">团建电力增幅（历史留档）</div>
+                <div class="chart-wrapper" id="chartHistPower"></div>
+            </div>
             <div class="card">
                 <div class="title">心动人数（历史留档）</div>
                 <div class="chart-wrapper" id="chartHistHeart"></div>
             </div>
-            <!-- 历史留档：团建电力增幅 -->
             <div class="card">
-                <div class="title">团建电力增幅（历史留档）</div>
-                <div class="chart-wrapper" id="chartHistPower"></div>
+                <div class="title">总电力值增幅（历史留档）</div>
+                <div class="chart-wrapper" id="chartHistTotalDelta"></div>
             </div>
         </div>
     </div>
@@ -171,12 +188,14 @@
         let todayTotalDeltaGlobal = 0; 
         let selectedChartDate = ""; 
 
+        // 初始化所有图表实例（包括历史留档的总电力增幅）
         const charts = {
             newTotalDelta: echarts.init(document.getElementById('chartNewTotalDelta')),
             newPowerDelta: echarts.init(document.getElementById('chartNewPowerDelta')),
             newHeart: echarts.init(document.getElementById('chartNewHeart')),
             histHeart: echarts.init(document.getElementById('chartHistHeart')),
-            histPower: echarts.init(document.getElementById('chartHistPower'))
+            histPower: echarts.init(document.getElementById('chartHistPower')),
+            histTotalDelta: echarts.init(document.getElementById('chartHistTotalDelta'))
         };
 
         function formatNum(num) { return num === 0 ? '0' : (num ? Number(num).toLocaleString() : '-'); }
@@ -232,20 +251,34 @@
             return maxH >= 24 ? 23 : maxH;
         }
 
+        // 更新悬浮窗（增加团建总电力、今日团建增幅、今日心动人数）
         function updateHoverData() {
             if(globalAllRows.length === 0) return;
 
             const latestRow = globalAllRows[globalAllRows.length - 1];
             const latestTotal = latestRow.totalPower || 0;
+            const latestPower = latestRow.power || 0;       // 团建总电力（最新一条的power字段）
+            const latestHeart = latestRow.heart || 0;       // 今日心动人数（最新一条的heart字段）
 
             document.getElementById('hoverLatestTotal').innerText = formatNum(latestTotal);
 
+            // 今日总增幅
             if (selectedChartDate === allDates[0]) {
                 document.getElementById('hoverTodayTotal').innerText = formatNum(todayTotalDeltaGlobal);
             } else {
                 const selTotal = getSeriesData(selectedChartDate, 'totalDelta').reduce((a,b)=>a+(b||0),0);
                 document.getElementById('hoverTodayTotal').innerText = formatNum(selTotal);
             }
+
+            // 团建总电力（最新值）
+            document.getElementById('hoverTeamPower').innerText = formatNum(latestPower);
+
+            // 今日团建增幅（当日powerDelta总和）
+            const todayTeamDelta = getSeriesData(selectedChartDate, 'powerDelta').reduce((a,b)=>a+(b||0),0);
+            document.getElementById('hoverTodayTeamDelta').innerText = formatNum(todayTeamDelta);
+
+            // 今日心动人数（最新值）
+            document.getElementById('hoverTodayHeart').innerText = formatNum(latestHeart);
         }
 
         function updateCompareBadge() {
@@ -322,7 +355,6 @@
                 if(allDates.length > 0) {
                     todayTotalDeltaGlobal = getSeriesData(allDates[0], 'totalDelta').reduce((a,b)=>a+(b||0),0);
                     
-                    // 表格改为最新10条，字段替换
                     renderLiveTable(globalAllRows.slice(-10).reverse());
                     
                     const selector = document.getElementById('dateSelector');
@@ -348,7 +380,6 @@
                 }
             });
 
-        // 表格列：时间、总电力值、总电增幅、团建电力值、电力值增幅、今日心动人数、心动增幅
         function renderLiveTable(latestRows) {
             const tbody = document.querySelector('#liveDataTable tbody');
             tbody.innerHTML = '';
@@ -358,8 +389,6 @@
             }
             latestRows.forEach(row => {
                 const tr = document.createElement('tr');
-                // heart = 心动人数（今日心动人数）， heartDelta = 心动增幅
-                // power = 团建电力值， powerDelta = 电力值增幅
                 tr.innerHTML = `
                     <td>${row.rawTime}</td>
                     <td class="val-total">${formatNum(row.totalPower)}</td>
@@ -373,7 +402,7 @@
             });
         }
 
-        // 实时追踪：原有总电增幅 + 新增团建电力增幅 + 今日心动人数
+        // 实时追踪渲染：顺序为 团建电力增幅 -> 心动人数 -> 总电力增幅
         function renderNewTab(targetDate) {
             const prevDateStr = new Date(new Date(targetDate).getTime() - 86400000).toISOString().split('T')[0];
             
@@ -417,16 +446,7 @@
                 series: series
             });
 
-            // 总电力值增幅趋势（原有）
-            let seriesTD = [];
-            if (globalDataMap[targetDate]) seriesTD.push({ name: `${targetDate.substring(5)} (总计: ${formatNum(totalDeltaTarget)})`, type: 'line', data: getSeriesData(targetDate, 'totalDelta'), itemStyle: { color: '#FF8C42' }, lineStyle: { width: 2.5 } });
-            if (globalDataMap[prevDateStr]) seriesTD.push({ name: `${prevDateStr.substring(5)} (总计: ${formatNum(totalDeltaPrev)})`, type: 'line', data: getSeriesData(prevDateStr, 'totalDelta'), itemStyle: { color: '#FFB3C6' }, lineStyle: { width: 2 } });
-            if (globalDataMap[fixedBestDate] && targetDate !== fixedBestDate && prevDateStr !== fixedBestDate) {
-                seriesTD.push({ name: `${fixedBestDate.substring(5)} (最佳: ${formatNum(bestTotalDelta)})`, type: 'line', data: getSeriesData(fixedBestDate, 'totalDelta'), itemStyle: { color: '#FFDAB9' }, lineStyle: { width: 1.5, type: [4, 2] } });
-            }
-            charts.newTotalDelta.setOption(getOption(seriesTD, '总电增幅'), true);
-
-            // 新增：团建电力值增幅趋势（目标日期 + 前一天）
+            // 1. 团建电力值增幅趋势
             let seriesPowerDelta = [];
             if (globalDataMap[targetDate]) {
                 const powerDeltaTargetSum = getSeriesData(targetDate, 'powerDelta').reduce((a,b)=>a+(b||0),0);
@@ -450,7 +470,7 @@
             }
             charts.newPowerDelta.setOption(getOption(seriesPowerDelta, '团建电力增幅'), true);
 
-            // 新增：今日心动人数趋势（目标日期 + 前一天）
+            // 2. 今日心动人数趋势
             let seriesHeart = [];
             if (globalDataMap[targetDate]) {
                 const heartTargetLast = getSeriesData(targetDate, 'heart')[24] || getSeriesData(targetDate, 'heart')[23] || 0;
@@ -473,8 +493,18 @@
                 });
             }
             charts.newHeart.setOption(getOption(seriesHeart, '心动人数'), true);
+
+            // 3. 总电力值增幅趋势（放最后）
+            let seriesTD = [];
+            if (globalDataMap[targetDate]) seriesTD.push({ name: `${targetDate.substring(5)} (总计: ${formatNum(totalDeltaTarget)})`, type: 'line', data: getSeriesData(targetDate, 'totalDelta'), itemStyle: { color: '#FF8C42' }, lineStyle: { width: 2.5 } });
+            if (globalDataMap[prevDateStr]) seriesTD.push({ name: `${prevDateStr.substring(5)} (总计: ${formatNum(totalDeltaPrev)})`, type: 'line', data: getSeriesData(prevDateStr, 'totalDelta'), itemStyle: { color: '#FFB3C6' }, lineStyle: { width: 2 } });
+            if (globalDataMap[fixedBestDate] && targetDate !== fixedBestDate && prevDateStr !== fixedBestDate) {
+                seriesTD.push({ name: `${fixedBestDate.substring(5)} (最佳: ${formatNum(bestTotalDelta)})`, type: 'line', data: getSeriesData(fixedBestDate, 'totalDelta'), itemStyle: { color: '#FFDAB9' }, lineStyle: { width: 1.5, type: [4, 2] } });
+            }
+            charts.newTotalDelta.setOption(getOption(seriesTD, '总电增幅'), true);
         }
 
+        // 历史留档：渲染三张图（团建电力增幅、心动人数、总电力增幅）
         function renderHistoryTab() {
             const getOption = (series, title) => ({
                 tooltip: { trigger: 'axis', confine: true },
@@ -488,12 +518,15 @@
             const candidates = Object.keys(globalDataMap).filter(d => d < allDates[0]);
             let bestHeartDate = null, maxH = -1;
             let bestPowerDate = null, maxP = -1;
+            let bestTotalDate = null, maxT = -1;
             candidates.forEach(d => {
                 let hVal = getSeriesData(d, 'heart')[24] || 0;
                 if (hVal > maxH) { maxH = hVal; bestHeartDate = d; }
                 let pVal = 0;
                 Object.entries(globalDataMap[d]).forEach(([h, v]) => { if(h !== '00:00' && v.powerDelta) pVal += v.powerDelta; });
                 if (pVal > maxP) { maxP = pVal; bestPowerDate = d; }
+                let tVal = getSeriesData(d, 'totalDelta').reduce((a,b)=>a+(b||0),0);
+                if (tVal > maxT) { maxT = tVal; bestTotalDate = d; }
             });
 
             const buildHistorySeries = (key, bestDate) => {
@@ -508,8 +541,9 @@
                 return series;
             };
 
-            charts.histHeart.setOption(getOption(buildHistorySeries('heart', bestHeartDate), '心动人数'), true);
             charts.histPower.setOption(getOption(buildHistorySeries('powerDelta', bestPowerDate), '团建电力增幅'), true);
+            charts.histHeart.setOption(getOption(buildHistorySeries('heart', bestHeartDate), '心动人数'), true);
+            charts.histTotalDelta.setOption(getOption(buildHistorySeries('totalDelta', bestTotalDate), '总电力增幅'), true);
         }
 
         window.addEventListener('resize', function() { 
