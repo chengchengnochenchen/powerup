@@ -34,7 +34,7 @@
         }
 
         /* 统一的数据行基础样式 */
-        .hover-card > div { margin-bottom: 6px; font-weight: bold; }
+        .hover-card > div { margin-bottom: 8px; font-weight: bold; }
         .hover-card > div:last-child { margin-bottom: 0; }
 
         /* ======== 颜色错开配置 ======== */
@@ -113,7 +113,8 @@
             <!-- 下方悬浮窗：团建与心动数据 -->
             <div class="hover-card" id="goalHoverBoxBottom">
                 <div class="color-deep-orange">
-                    团建总电力：<span id="hoverTeamPower">计算中...</span> <span id="hoverTeamGoalDiff" style="font-size: 14px;"></span>
+                    团建总电力：<span id="hoverTeamPower">计算中...</span><br>
+                    <span id="hoverTeamGoalDiff" style="font-size: 14px; display: inline-block; margin-top: 6px;"></span>
                 </div>
                 <div class="color-light-orange">
                     今日团建增幅：<span id="hoverTodayTeamDelta">计算中...</span>
@@ -244,15 +245,15 @@
                 document.getElementById('hoverTodayTotal').innerText = formatNum(selTotal);
             }
 
-            // 更新团建总电力及差值
+            // 更新团建总电力及差值（换行显示）
             document.getElementById('hoverTeamPower').innerText = formatNum(latestPower);
             const goalDiffEl = document.getElementById('hoverTeamGoalDiff');
             if (latestPower >= TEAM_TARGET) {
-                goalDiffEl.innerHTML = `(已达成目标)`;
+                goalDiffEl.innerHTML = `🎉 已达成目标`;
                 goalDiffEl.style.color = '#e74c3c';
             } else {
                 const diff = TEAM_TARGET - latestPower;
-                goalDiffEl.innerHTML = `(离团建目标差 ${formatNum(diff)})`;
+                goalDiffEl.innerHTML = `离团建目标差：${formatNum(diff)}`;
                 goalDiffEl.style.color = '#888';
             }
 
