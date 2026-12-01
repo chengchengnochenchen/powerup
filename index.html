@@ -19,11 +19,16 @@
             margin: 0 auto 15px auto; text-align: left; box-sizing: border-box;
         }
         
-        /* 所有数据行统一橙粉色系 */
-        .top-total { font-size: 18px; font-weight: bold; color: #FF69B4; text-align: center; margin-bottom: 8px; }
-        .hover-title { font-size: 16px; font-weight: bold; color: #D35400; text-align: center; margin-bottom: 4px; }
-        .hover-sub { font-size: 15px; font-weight: bold; color: #E67E22; text-align: center; margin-bottom: 3px; }
-        .hover-heart { font-size: 15px; font-weight: bold; color: #FF1493; text-align: center; margin-bottom: 0; }
+        /* 统一的基础样式 */
+        .hover-box > div { text-align: center; margin-bottom: 6px; }
+        .hover-box > div:last-child { margin-bottom: 0; }
+
+        /* 错开颜色的数据行 */
+        .top-total { font-size: 19px; font-weight: bold; color: #D81B60; }     /* 发电总值 - 深玫瑰粉 */
+        .hover-title { font-size: 17px; font-weight: bold; color: #D35400; }   /* 今日总增幅 - 深橙色 */
+        .hover-sub1 { font-size: 16px; font-weight: bold; color: #E65100; }    /* 团建总电力 - 亮橙红 */
+        .hover-sub2 { font-size: 16px; font-weight: bold; color: #FF1493; }    /* 今日团建增幅 - 亮桃粉 */
+        .hover-heart { font-size: 16px; font-weight: bold; color: #C2185B; }   /* 今日心动人数 - 紫红色 */
 
         /* 统一图表上方的日期选择栏 */
         .chart-toolbar {
@@ -79,7 +84,7 @@
         
         <div class="page-header">电力值数据追踪 · 心动团建</div>
         
-        <!-- 数据面板 -->
+        <!-- 数据面板：更新了类名以应用新配色 -->
         <div class="hover-box" id="goalHoverBox">
             <div class="top-total">
                 发电总值：<span id="hoverLatestTotal">计算中...</span>
@@ -87,10 +92,10 @@
             <div class="hover-title">
                 今日总增幅：<span id="hoverTodayTotal">计算中...</span>
             </div>
-            <div class="hover-sub">
+            <div class="hover-sub1">
                 团建总电力：<span id="hoverTeamPower">计算中...</span>
             </div>
-            <div class="hover-sub">
+            <div class="hover-sub2">
                 今日团建增幅：<span id="hoverTodayTeamDelta">计算中...</span>
             </div>
             <div class="hover-heart">
