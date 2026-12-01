@@ -23,12 +23,12 @@
         .hover-box > div { text-align: center; margin-bottom: 6px; }
         .hover-box > div:last-child { margin-bottom: 0; }
 
-        /* 错开颜色的数据行 */
-        .top-total { font-size: 19px; font-weight: bold; color: #D81B60; }     /* 发电总值 - 深玫瑰粉 */
-        .hover-title { font-size: 17px; font-weight: bold; color: #D35400; }   /* 今日总增幅 - 深橙色 */
-        .hover-sub1 { font-size: 16px; font-weight: bold; color: #E65100; }    /* 团建总电力 - 亮橙红 */
-        .hover-sub2 { font-size: 16px; font-weight: bold; color: #FF1493; }    /* 今日团建增幅 - 亮桃粉 */
-        .hover-heart { font-size: 16px; font-weight: bold; color: #C2185B; }   /* 今日心动人数 - 紫红色 */
+        /* ======== 颜色错开配置 ======== */
+        .color-deep-pink { font-size: 19px; font-weight: bold; color: #D81B60; }     /* 发电总值 - 深粉色 */
+        .color-light-pink { font-size: 17px; font-weight: bold; color: #FF69B4; }    /* 今日总增幅 - 浅粉色 */
+        .color-deep-orange { font-size: 16px; font-weight: bold; color: #D35400; }   /* 团建总电力 - 深橙色 */
+        .color-light-orange { font-size: 16px; font-weight: bold; color: #FFA07A; }  /* 团建增幅 - 浅橙色 */
+        .color-heart-pink { font-size: 16px; font-weight: bold; color: #C2185B; }    /* 心动人数 - 心动粉色 */
 
         /* 统一图表上方的日期选择栏 */
         .chart-toolbar {
@@ -84,21 +84,21 @@
         
         <div class="page-header">电力值数据追踪 · 心动团建</div>
         
-        <!-- 数据面板：更新了类名以应用新配色 -->
+        <!-- 数据面板：应用全新的错开颜色类名 -->
         <div class="hover-box" id="goalHoverBox">
-            <div class="top-total">
+            <div class="color-deep-pink">
                 发电总值：<span id="hoverLatestTotal">计算中...</span>
             </div>
-            <div class="hover-title">
+            <div class="color-light-pink">
                 今日总增幅：<span id="hoverTodayTotal">计算中...</span>
             </div>
-            <div class="hover-sub1">
+            <div class="color-deep-orange">
                 团建总电力：<span id="hoverTeamPower">计算中...</span>
             </div>
-            <div class="hover-sub2">
+            <div class="color-light-orange">
                 今日团建增幅：<span id="hoverTodayTeamDelta">计算中...</span>
             </div>
-            <div class="hover-heart">
+            <div class="color-heart-pink">
                 今日心动人数：<span id="hoverTodayHeart">计算中...</span>
             </div>
         </div>
