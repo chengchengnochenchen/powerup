@@ -207,7 +207,8 @@
         function getSeriesData(date, key) {
             let arr = xAxisHours.map(h => {
                 if (h === '00:00') {
-                    if (key === 'heartDelta' || key === 'powerDelta' || key === 'totalDelta' || key === 'peopleDelta') return 0;
+                    // 强制 0 点的 heart、heartDelta 和所有 Delta 为 0
+                    if (key === 'heart' || key === 'heartDelta' || key === 'powerDelta' || key === 'totalDelta' || key === 'peopleDelta') return 0;
                 }
                 if (globalDataMap[date] && globalDataMap[date][h] && globalDataMap[date][h][key] !== undefined) return globalDataMap[date][h][key];
                 return null;
@@ -231,10 +232,15 @@
         function updateHoverData() {
             if(globalAllRows.length === 0) return;
 
-            const latestRow = globalAllRows[globalAllRows.length - 1];
+            let latestRow = globalAllRows[globalAllRows.length - 1];
             const latestTotal = latestRow.totalPower || 0;
             const latestPower = latestRow.power || 0;
-            const latestHeart = latestRow.heart || 0;
+            
+            // 如果最新数据是0点，悬浮窗显示前一天23点的数据
+            let latestHeart = latestRow.heart || 0;
+            if (latestRow.rawTime.endsWith('00:00') && globalAllRows.length > 1) {
+                 latestHeart = globalAllRows[globalAllRows.length - 2].heart || 0;
+            }
 
             document.getElementById('hoverLatestTotal').innerText = formatNum(latestTotal);
 
@@ -320,9 +326,19 @@
                     let timeHour = (hour < 10 ? '0' + hour : hour) + ':00';
                     datesSet.add(formattedDate);
 
+                    let hVal = Number(cols[1]) || null;
+                    let hDelta = cols[2] !== '' ? Number(cols[2]) : null;
+                    
+                    // 特殊处理：0点心动为0，1点增幅直接等于1点的值
+                    if (hour === 0) {
+                        hVal = 0;
+                    } else if (hour === 1) {
+                        hDelta = hVal; 
+                    }
+
                     const rowData = {
                         rawTime: timeStr,
-                        heart: Number(cols[1]) || null, heartDelta: cols[2] !== '' ? Number(cols[2]) : null,
+                        heart: hVal, heartDelta: hDelta,
                         power: Number(cols[3]) || null, powerDelta: cols[4] !== '' ? Number(cols[4]) : null,
                         totalPower: Number(cols[5]) || null, totalDelta: cols[6] !== '' ? Number(cols[6]) : null,
                         people: Number(cols[7]) || null, peopleDelta: cols[8] !== '' ? Number(cols[8]) : null
