@@ -407,9 +407,6 @@
             
             const totalDeltaTarget = getSeriesData(targetDate, 'totalDelta').reduce((a,b)=>a+(b||0),0);
             const totalDeltaPrev = getSeriesData(prevDateStr, 'totalDelta').reduce((a,b)=>a+(b||0),0);
-            
-            const fixedBestDate = "2026-11-04";
-            const bestTotalDelta = getSeriesData(fixedBestDate, 'totalDelta').reduce((a,b)=>a+(b||0),0);
 
             const getOption = (series, title) => ({
                 tooltip: { 
@@ -445,7 +442,7 @@
                 series: series
             });
 
-            // 1. 团建电力值增幅趋势
+            // 1. 团建电力值增幅趋势（今昨两天）
             let seriesPowerDelta = [];
             if (globalDataMap[targetDate]) {
                 const powerDeltaTargetSum = getSeriesData(targetDate, 'powerDelta').reduce((a,b)=>a+(b||0),0);
@@ -463,18 +460,24 @@
                     name: `${prevDateStr.substring(5)} (团建增幅: ${formatNum(powerDeltaPrevSum)})`, 
                     type: 'line', 
                     data: getSeriesData(prevDateStr, 'powerDelta'), 
-                    itemStyle: { color: '#F5B041' }, 
-                    lineStyle: { width: 2 } 
+                    itemStyle: { color: '#FFB27A' }, // 浅橙色
+                    lineStyle: { width: 1.5, type: 'dashed' } // 细虚线
                 });
             }
             charts.newPowerDelta.setOption(getOption(seriesPowerDelta, '团建电力增幅'), true);
 
-            // 2. 今日心动人数趋势
+            // 2. 今日心动人数趋势（今昨两天）
             let seriesHeart = [];
             if (globalDataMap[targetDate]) {
-                const heartTargetLast = getSeriesData(targetDate, 'heart')[24] || getSeriesData(targetDate, 'heart')[23] || 0;
+                // 获取当前日期最后有效时间的心动人数（排除 0 点强制重置的影响）
+                let targetHours = Object.keys(globalDataMap[targetDate]).map(h => parseInt(h)).filter(h => h > 0);
+                let targetLast = 0;
+                if (targetHours.length > 0) {
+                    targetLast = globalDataMap[targetDate][String(Math.max(...targetHours)).padStart(2,'0') + ':00'].heart || 0;
+                }
+                
                 seriesHeart.push({ 
-                    name: `${targetDate.substring(5)} (心动: ${formatNum(heartTargetLast)})`, 
+                    name: `${targetDate.substring(5)} (心动: ${formatNum(targetLast)})`, 
                     type: 'line', 
                     data: getSeriesData(targetDate, 'heart'), 
                     itemStyle: { color: '#FF4081' }, 
@@ -482,23 +485,29 @@
                 });
             }
             if (globalDataMap[prevDateStr]) {
-                const heartPrevLast = getSeriesData(prevDateStr, 'heart')[24] || getSeriesData(prevDateStr, 'heart')[23] || 0;
+                let prevHours = Object.keys(globalDataMap[prevDateStr]).map(h => parseInt(h)).filter(h => h > 0);
+                let prevLast = 0;
+                if (prevHours.length > 0) {
+                    prevLast = globalDataMap[prevDateStr][String(Math.max(...prevHours)).padStart(2,'0') + ':00'].heart || 0;
+                }
+
                 seriesHeart.push({ 
-                    name: `${prevDateStr.substring(5)} (心动: ${formatNum(heartPrevLast)})`, 
+                    name: `${prevDateStr.substring(5)} (心动: ${formatNum(prevLast)})`, 
                     type: 'line', 
                     data: getSeriesData(prevDateStr, 'heart'), 
-                    itemStyle: { color: '#FF80AB' }, 
-                    lineStyle: { width: 2 } 
+                    itemStyle: { color: '#FFB3C6' }, // 浅粉色
+                    lineStyle: { width: 1.5, type: 'dashed' } // 细虚线
                 });
             }
             charts.newHeart.setOption(getOption(seriesHeart, '心动人数'), true);
 
-            // 3. 总电力值增幅趋势
+            // 3. 总电力值增幅趋势（今昨两天）
             let seriesTD = [];
-            if (globalDataMap[targetDate]) seriesTD.push({ name: `${targetDate.substring(5)} (总计: ${formatNum(totalDeltaTarget)})`, type: 'line', data: getSeriesData(targetDate, 'totalDelta'), itemStyle: { color: '#FF8C42' }, lineStyle: { width: 2.5 } });
-            if (globalDataMap[prevDateStr]) seriesTD.push({ name: `${prevDateStr.substring(5)} (总计: ${formatNum(totalDeltaPrev)})`, type: 'line', data: getSeriesData(prevDateStr, 'totalDelta'), itemStyle: { color: '#FFB3C6' }, lineStyle: { width: 2 } });
-            if (globalDataMap[fixedBestDate] && targetDate !== fixedBestDate && prevDateStr !== fixedBestDate) {
-                seriesTD.push({ name: `${fixedBestDate.substring(5)} (最佳: ${formatNum(bestTotalDelta)})`, type: 'line', data: getSeriesData(fixedBestDate, 'totalDelta'), itemStyle: { color: '#FFDAB9' }, lineStyle: { width: 1.5, type: [4, 2] } });
+            if (globalDataMap[targetDate]) {
+                seriesTD.push({ name: `${targetDate.substring(5)} (总计: ${formatNum(totalDeltaTarget)})`, type: 'line', data: getSeriesData(targetDate, 'totalDelta'), itemStyle: { color: '#FF8C42' }, lineStyle: { width: 2.5 } });
+            }
+            if (globalDataMap[prevDateStr]) {
+                seriesTD.push({ name: `${prevDateStr.substring(5)} (总计: ${formatNum(totalDeltaPrev)})`, type: 'line', data: getSeriesData(prevDateStr, 'totalDelta'), itemStyle: { color: '#FFDAB9' }, lineStyle: { width: 1.5, type: 'dashed' } });
             }
             charts.newTotalDelta.setOption(getOption(seriesTD, '总电增幅'), true);
         }
