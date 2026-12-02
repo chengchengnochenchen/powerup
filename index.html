@@ -155,7 +155,6 @@
         <!-- 图表区 -->
         <div class="card">
             <div class="title">团建电力值增幅趋势</div>
-            <!-- 新增的团建对比胶囊 -->
             <div class="diff-badge" id="compareBadgePower">计算中...</div>
             <div class="chart-wrapper" id="chartNewPowerDelta"></div>
         </div>
@@ -215,9 +214,23 @@
                 if (globalDataMap[date] && globalDataMap[date][h] && globalDataMap[date][h][key] !== undefined) return globalDataMap[date][h][key];
                 return null;
             });
-            if (arr[24] === null) {
+            
+            // 修正 24:00 点掉 0 的问题
+            if (arr[24] === null || arr[24] === 0) {
                 const nextDayStr = getNextDateStr(date);
-                if (globalDataMap[nextDayStr] && globalDataMap[nextDayStr]['00:00']) arr[24] = globalDataMap[nextDayStr]['00:00'][key];
+                // 如果明天 0 点有真实且大于 0 的数据，用明天的
+                if (globalDataMap[nextDayStr] && globalDataMap[nextDayStr]['00:00'] && globalDataMap[nextDayStr]['00:00'][key] > 0) {
+                    arr[24] = globalDataMap[nextDayStr]['00:00'][key];
+                } else {
+                    // 否则，直接找今天最后一个有效的非零数据填补
+                    for (let h = 23; h >= 0; h--) {
+                        let hStr = (h < 10 ? '0'+h : h) + ':00';
+                        if (globalDataMap[date] && globalDataMap[date][hStr] && globalDataMap[date][hStr][key] !== undefined && globalDataMap[date][hStr][key] > 0) {
+                            arr[24] = globalDataMap[date][hStr][key];
+                            break;
+                        }
+                    }
+                }
             }
             return arr;
         }
@@ -271,7 +284,7 @@
             document.getElementById('hoverTodayHeart').innerText = formatNum(latestHeart);
         }
 
-        // 更新总电增幅的胶囊对比数据
+        // 更新对比胶囊数据
         function updateCompareBadge() {
             if (!selectedChartDate) {
                 document.getElementById('compareBadge').innerHTML = `暂无数据`;
