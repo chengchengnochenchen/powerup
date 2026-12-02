@@ -155,6 +155,8 @@
         <!-- 图表区 -->
         <div class="card">
             <div class="title">团建电力值增幅趋势</div>
+            <!-- 新增的团建对比胶囊 -->
+            <div class="diff-badge" id="compareBadgePower">计算中...</div>
             <div class="chart-wrapper" id="chartNewPowerDelta"></div>
         </div>
 
@@ -273,6 +275,7 @@
         function updateCompareBadge() {
             if (!selectedChartDate) {
                 document.getElementById('compareBadge').innerHTML = `暂无数据`;
+                document.getElementById('compareBadgePower').innerHTML = `暂无数据`;
                 return;
             }
 
@@ -280,12 +283,14 @@
             
             if (!globalDataMap[prevDateStr]) {
                 document.getElementById('compareBadge').innerHTML = `暂无前一天的数据进行对比`;
+                document.getElementById('compareBadgePower').innerHTML = `暂无前一天的数据进行对比`;
                 return;
             }
 
             const lastHour = getLastHourOfDate(selectedChartDate);
-            const selTotalDelta = getSeriesData(selectedChartDate, 'totalDelta').reduce((a,b)=>a+(b||0),0);
             
+            // --- 总电增幅对比 ---
+            const selTotalDelta = getSeriesData(selectedChartDate, 'totalDelta').reduce((a,b)=>a+(b||0),0);
             let prevDeltaAtCur = 0;
             for(let i=1; i <= lastHour; i++) {
                 let hStr = (i < 10 ? '0'+i : i) + ':00';
@@ -293,14 +298,29 @@
                     prevDeltaAtCur += globalDataMap[prevDateStr][hStr].totalDelta;
                 }
             }
-
-            const diff = selTotalDelta - prevDeltaAtCur;
-            let badgeEl = document.getElementById('compareBadge');
-
-            if (diff >= 0) {
-                badgeEl.innerHTML = `截至当前，${selectedChartDate.substring(5)} 比前一天同时段<br><span style="color:#e74c3c; font-size:14px;">领先 ${formatNum(diff)}</span>`;
+            const diffTotal = selTotalDelta - prevDeltaAtCur;
+            let badgeTotalEl = document.getElementById('compareBadge');
+            if (diffTotal >= 0) {
+                badgeTotalEl.innerHTML = `截至当前，${selectedChartDate.substring(5)} 比前一天同时段<br><span style="color:#e74c3c; font-size:14px;">领先 ${formatNum(diffTotal)}</span>`;
             } else {
-                badgeEl.innerHTML = `截至当前，${selectedChartDate.substring(5)} 比前一天同时段<br><span style="color:#27ae60; font-size:14px;">落后 ${formatNum(Math.abs(diff))}</span>`;
+                badgeTotalEl.innerHTML = `截至当前，${selectedChartDate.substring(5)} 比前一天同时段<br><span style="color:#27ae60; font-size:14px;">落后 ${formatNum(Math.abs(diffTotal))}</span>`;
+            }
+
+            // --- 团建增幅对比 ---
+            const selPowerDelta = getSeriesData(selectedChartDate, 'powerDelta').reduce((a,b)=>a+(b||0),0);
+            let prevPowerDeltaAtCur = 0;
+            for(let i=1; i <= lastHour; i++) {
+                let hStr = (i < 10 ? '0'+i : i) + ':00';
+                if (globalDataMap[prevDateStr][hStr] && globalDataMap[prevDateStr][hStr].powerDelta) {
+                    prevPowerDeltaAtCur += globalDataMap[prevDateStr][hStr].powerDelta;
+                }
+            }
+            const diffPower = selPowerDelta - prevPowerDeltaAtCur;
+            let badgePowerEl = document.getElementById('compareBadgePower');
+            if (diffPower >= 0) {
+                badgePowerEl.innerHTML = `截至当前，${selectedChartDate.substring(5)} 比前一天同时段<br><span style="color:#e74c3c; font-size:14px;">领先 ${formatNum(diffPower)}</span>`;
+            } else {
+                badgePowerEl.innerHTML = `截至当前，${selectedChartDate.substring(5)} 比前一天同时段<br><span style="color:#27ae60; font-size:14px;">落后 ${formatNum(Math.abs(diffPower))}</span>`;
             }
         }
 
