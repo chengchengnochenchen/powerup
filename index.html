@@ -206,29 +206,30 @@
         const xAxisHours = Array.from({length: 25}, (_, i) => (i < 10 ? '0'+i : i) + ':00');
 
         function getSeriesData(date, key) {
-            const isToday = (date === allDates[0]);
-
             let arr = xAxisHours.map(h => {
                 if (h === '00:00') {
-                    // 0 点强制为 0
+                    // 强制 0 点的 heart、heartDelta 和所有 Delta 为 0
                     if (key === 'heart' || key === 'heartDelta' || key === 'powerDelta' || key === 'totalDelta' || key === 'peopleDelta') return 0;
                 }
-                // 正常提取数据
                 if (globalDataMap[date] && globalDataMap[date][h] && globalDataMap[date][h][key] !== undefined) return globalDataMap[date][h][key];
                 return null;
             });
             
-            // 处理 24:00 的收尾点
+            // 专门处理 24:00 的数据逻辑
             if (arr[24] === null || arr[24] === 0) {
-                if (isToday) {
-                    // 如果是今天，看明天 00:00 有没有数据（代表一天结束）
-                    const nextDayStr = getNextDateStr(date);
-                    if (globalDataMap[nextDayStr] && globalDataMap[nextDayStr]['00:00'] && globalDataMap[nextDayStr]['00:00'][key] > 0) {
-                        arr[24] = globalDataMap[nextDayStr]['00:00'][key];
+                const nextDayStr = getNextDateStr(date);
+                
+                // 1. 如果明天有 00:00 的数据，优先用明天 00:00 的真实数据
+                if (globalDataMap[nextDayStr] && globalDataMap[nextDayStr]['00:00']) {
+                    const nextVal = globalDataMap[nextDayStr]['00:00'][key];
+                    // 心动人数等：0 点强制返回 0 了，所以如果明天的数据是真的（>0 或 Delta 为 0），就直接取
+                    if (nextVal !== undefined && nextVal !== null) {
+                        arr[24] = nextVal;
                     }
-                    // 如果没有明天的数据，保持 null（线就断在今天最后一条数据上）
-                } else {
-                    // 如果是昨天（或更早），直接找到那天最后一条有效数据兜底，确保不掉 0
+                }
+                
+                // 2. 如果明天没数据，且这一天不是今天（即历史日期），直接拿 23:00 的数据平替，避免断崖
+                if ((arr[24] === null || arr[24] === 0) && date !== allDates[0]) {
                     for (let h = 23; h >= 0; h--) {
                         let hStr = (h < 10 ? '0'+h : h) + ':00';
                         if (globalDataMap[date] && globalDataMap[date][hStr] && globalDataMap[date][hStr][key] !== undefined) {
