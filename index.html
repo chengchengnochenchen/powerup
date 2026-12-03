@@ -215,21 +215,11 @@
                 return null;
             });
             
-            // 修正 24:00 点掉 0 的问题
-            if (arr[24] === null || arr[24] === 0) {
+            // 修正 24:00 点：如果下一天 00:00 有真实数据，就补上；如果没有，就保持 null 断开
+            if (arr[24] === null) {
                 const nextDayStr = getNextDateStr(date);
-                // 如果明天 0 点有真实且大于 0 的数据，用明天的
-                if (globalDataMap[nextDayStr] && globalDataMap[nextDayStr]['00:00'] && globalDataMap[nextDayStr]['00:00'][key] > 0) {
+                if (globalDataMap[nextDayStr] && globalDataMap[nextDayStr]['00:00']) {
                     arr[24] = globalDataMap[nextDayStr]['00:00'][key];
-                } else {
-                    // 否则，直接找今天最后一个有效的非零数据填补
-                    for (let h = 23; h >= 0; h--) {
-                        let hStr = (h < 10 ? '0'+h : h) + ':00';
-                        if (globalDataMap[date] && globalDataMap[date][hStr] && globalDataMap[date][hStr][key] !== undefined && globalDataMap[date][hStr][key] > 0) {
-                            arr[24] = globalDataMap[date][hStr][key];
-                            break;
-                        }
-                    }
                 }
             }
             return arr;
