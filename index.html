@@ -215,11 +215,21 @@
                 return null;
             });
             
-            // 修正 24:00 点：如果下一天 00:00 有真实数据，就补上；如果没有，就保持 null 断开
-            if (arr[24] === null) {
+            // 专门修正 24:00 点
+            if (arr[24] === null || arr[24] === 0) {
                 const nextDayStr = getNextDateStr(date);
-                if (globalDataMap[nextDayStr] && globalDataMap[nextDayStr]['00:00']) {
+                // 如果下一天 00:00 有值，用下一天的值
+                if (globalDataMap[nextDayStr] && globalDataMap[nextDayStr]['00:00'] && globalDataMap[nextDayStr]['00:00'][key] !== undefined) {
                     arr[24] = globalDataMap[nextDayStr]['00:00'][key];
+                } else if (date !== allDates[0]) {
+                    // 如果这天不是今天（是历史日期），那么即使 24:00 没有数据，也应该保持当天最终的有效值，不能掉回 0
+                    for (let h = 23; h >= 0; h--) {
+                        let hStr = (h < 10 ? '0'+h : h) + ':00';
+                        if (globalDataMap[date] && globalDataMap[date][hStr] && globalDataMap[date][hStr][key] !== undefined && globalDataMap[date][hStr][key] > 0) {
+                            arr[24] = globalDataMap[date][hStr][key];
+                            break;
+                        }
+                    }
                 }
             }
             return arr;
