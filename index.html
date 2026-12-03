@@ -206,26 +206,32 @@
         const xAxisHours = Array.from({length: 25}, (_, i) => (i < 10 ? '0'+i : i) + ':00');
 
         function getSeriesData(date, key) {
+            const isToday = (date === allDates[0]);
+
             let arr = xAxisHours.map(h => {
                 if (h === '00:00') {
-                    // 强制 0 点的 heart、heartDelta 和所有 Delta 为 0
+                    // 0 点强制为 0
                     if (key === 'heart' || key === 'heartDelta' || key === 'powerDelta' || key === 'totalDelta' || key === 'peopleDelta') return 0;
                 }
+                // 正常提取数据
                 if (globalDataMap[date] && globalDataMap[date][h] && globalDataMap[date][h][key] !== undefined) return globalDataMap[date][h][key];
                 return null;
             });
             
-            // 专门修正 24:00 点
+            // 处理 24:00 的收尾点
             if (arr[24] === null || arr[24] === 0) {
-                const nextDayStr = getNextDateStr(date);
-                // 如果下一天 00:00 有值，用下一天的值
-                if (globalDataMap[nextDayStr] && globalDataMap[nextDayStr]['00:00'] && globalDataMap[nextDayStr]['00:00'][key] !== undefined) {
-                    arr[24] = globalDataMap[nextDayStr]['00:00'][key];
-                } else if (date !== allDates[0]) {
-                    // 如果这天不是今天（是历史日期），那么即使 24:00 没有数据，也应该保持当天最终的有效值，不能掉回 0
+                if (isToday) {
+                    // 如果是今天，看明天 00:00 有没有数据（代表一天结束）
+                    const nextDayStr = getNextDateStr(date);
+                    if (globalDataMap[nextDayStr] && globalDataMap[nextDayStr]['00:00'] && globalDataMap[nextDayStr]['00:00'][key] > 0) {
+                        arr[24] = globalDataMap[nextDayStr]['00:00'][key];
+                    }
+                    // 如果没有明天的数据，保持 null（线就断在今天最后一条数据上）
+                } else {
+                    // 如果是昨天（或更早），直接找到那天最后一条有效数据兜底，确保不掉 0
                     for (let h = 23; h >= 0; h--) {
                         let hStr = (h < 10 ? '0'+h : h) + ':00';
-                        if (globalDataMap[date] && globalDataMap[date][hStr] && globalDataMap[date][hStr][key] !== undefined && globalDataMap[date][hStr][key] > 0) {
+                        if (globalDataMap[date] && globalDataMap[date][hStr] && globalDataMap[date][hStr][key] !== undefined) {
                             arr[24] = globalDataMap[date][hStr][key];
                             break;
                         }
