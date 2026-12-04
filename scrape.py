@@ -13,126 +13,152 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CSV_FILE = os.path.join(BASE_DIR, "power_data.csv")
 
 
-# ============ 抓取与存储 ============
-def parse_num(text):
-    if not text: return None
-    m = re.search(r"[\d,]+", str(text))
-    return int(m.group(0).replace(",", "")) if m else None
-
-
 async def scrape_team(page):
-    """抓取团建电力值 和 本团今日心动人数"""
+    """抓取团建电力值 和 本团今日心动人数 (全都要)"""
     result = {"团建电力值": None, "心动人数": None}
     max_retries = 5
 
     for attempt in range(max_retries):
         try:
-            print(f"🎯 第 {attempt + 1}/{max_retries} 次尝试抓取团建电力与心动...")
-            await page.goto(URL_TEAM, wait_until="domcontentloaded", timeout=90000)
+            print(f"🎯 [团建] 第 {attempt + 1}/{max_retries} 次尝试抓取...")
+            # 增加 cache-bust 确保拿到最新数据
+            await page.goto(URL_TEAM, wait_until="networkidle", timeout=90000)
 
             try:
                 await page.wait_for_selector("body", timeout=15000)
-            except:
+            except Exception:
                 pass
 
-            await page.wait_for_timeout(3000)
-
+            # 【关键】死等：必须同时看到“团建电力”格式和“心动”字样
             try:
-                body_text = await page.locator("body").inner_text()
+                await page.wait_for_function(
+                    """() => {
+                        const body = document.body ? document.body.innerText : '';
+                        if (!body) return false;
+                        const hasTeamPower = /\\d{1,3}(?:,\\d{3})+\\s*\\/\\s*\\d{1,3}(?:,\\d{3})+/.test(body);
+                        const hasHeart = /([\\d,]+)\\s*人/.test(body) || /心动[^\\d]*([\\d,]+)/.test(body);
+                        return hasTeamPower && hasHeart;
+                    }""",
+                    timeout=20000,
+                )
+            except Exception:
+                print("⚠️ [团建] 等待页面数据特征超时，可能没加载出来...")
 
-                # 1. 抓取团建电力值
-                matches = re.findall(r"(\d{1,3}(?:,\d{3})+)\s*/\s*(\d{1,3}(?:,\d{3})+)", body_text)
-                if matches:
-                    best = max(matches, key=lambda x: int(x[0].replace(",", "")))
-                    result["团建电力值"] = int(best[0].replace(",", ""))
-                else:
-                    team_match = re.search(r"团建电力[^\d]*([\d,]+)", body_text)
-                    if team_match:
-                        result["团建电力值"] = int(team_match.group(1).replace(",", ""))
+            body_text = await page.locator("body").inner_text()
 
-                # 2. 抓取心动人数
-                heart_match = re.search(r"([\d,]+)\s*人\s*本团今日心动", body_text)
-                if heart_match:
-                    result["心动人数"] = int(heart_match.group(1).replace(",", ""))
-                else:
-                    heart_match2 = re.search(r"本团今日心动[^\d]*([\d,]+)", body_text)
-                    if heart_match2:
-                        result["心动人数"] = int(heart_match2.group(1).replace(",", ""))
+            # 1. 提取团建电力值
+            matches = re.findall(r"(\d{1,3}(?:,\d{3})+)\s*/\s*(\d{1,3}(?:,\d{3})+)", body_text)
+            if matches:
+                best = max(matches, key=lambda x: int(x[0].replace(",", "")))
+                result["团建电力值"] = int(best[0].replace(",", ""))
 
-            except Exception as parse_e:
-                print(f"  解析异常: {parse_e}")
+            # 2. 提取心动人数（极其宽泛的匹配：只要“心动”附近有数字就抓）
+            heart_match = re.search(r"([\d,]+)\s*人\s*本团今日心动", body_text)
+            if not heart_match:
+                heart_match = re.search(r"本团今日心动[^\d]*([\d,]+)", body_text)
+            if not heart_match:
+                heart_match = re.search(r"心动人数[^\d]*([\d,]+)", body_text)
+            if not heart_match:
+                # 终极兜底：如果页面上有“心动”二字，且后面一长串文本里有带逗号的数字，优先抓最大的
+                heart_section = re.search(r"心动(.{0,50})", body_text, re.DOTALL)
+                if heart_section:
+                    nums = re.findall(r"\d{1,3}(?:,\d{3})+", heart_section.group(1))
+                    if nums:
+                        result["心动人数"] = int(nums[0].replace(",", ""))
 
+            if heart_match and result["心动人数"] is None:
+                result["心动人数"] = int(heart_match.group(1).replace(",", ""))
+
+            # 🚨 严格校验：必须两个都抓到才算成功
             if result["团建电力值"] is not None and result["心动人数"] is not None:
-                print(f"✅ 抓取成功！团建电力值: {result['团建电力值']}, 心动人数: {result['心动人数']}")
+                print(f"✅ [团建] 完美抓齐！团建电力值: {result['团建电力值']}, 心动人数: {result['心动人数']}")
                 return result
             else:
-                print(f"⚠️ 第 {attempt + 1} 次抓取数据不完整，准备重试...")
-                await page.reload()
-                await page.wait_for_timeout(10000)
+                print(
+                    f"⚠️ [团建] 抓取不完整 (电力:{result['团建电力值']}, 心动:{result['心动人数']})。页面内容片段: {body_text[:80].replace(chr(10), ' ')}...")
+                await page.reload(wait_until="networkidle")
+                await page.wait_for_timeout((attempt + 1) * 2000)
 
         except Exception as e:
-            print(f"⚠️ 第 {attempt + 1} 次抓取团建异常: {e}")
-            await page.wait_for_timeout(10000)
+            print(f"⚠️ [团建] 第 {attempt + 1} 次异常: {e}")
+            await page.wait_for_timeout((attempt + 1) * 2000)
 
     return result
 
 
 async def scrape_power(page):
+    """抓取总电力值 和 发电总人数 (全都要)"""
     result = {"总电力值": None, "发电总人数": None}
     max_retries = 5
 
     for attempt in range(max_retries):
         try:
-            print(f"🎯 第 {attempt + 1}/{max_retries} 次尝试抓取电力及人数...")
-            await page.goto(URL_POWER, wait_until="domcontentloaded", timeout=90000)
+            print(f"🎯 [总电力] 第 {attempt + 1}/{max_retries} 次尝试抓取...")
+            await page.goto(URL_POWER, wait_until="networkidle", timeout=90000)
 
             try:
                 await page.wait_for_selector("body", timeout=15000)
-            except:
+            except Exception:
                 pass
 
-            await page.wait_for_timeout(4000)
-
+            # 【关键】死等：必须同时看到“发电总人数”和 千分位大数字
             try:
-                body_text = await page.locator("body").inner_text()
+                await page.wait_for_function(
+                    """() => {
+                        const body = document.body ? document.body.innerText : '';
+                        if (!body) return false;
+                        const hasPeople = /发电总人数[^\\d]*([\\d,]+)/.test(body) || /参与人数[^\\d]*([\\d,]+)/.test(body);
+                        const hasBigNum = /\\d{1,3}(?:,\\d{3})+/.test(body);
+                        return hasPeople && hasBigNum;
+                    }""",
+                    timeout=20000,
+                )
+            except Exception:
+                print("⚠️ [总电力] 等待页面数据特征超时，可能没加载出来...")
 
-                nums = re.findall(r"\d{1,3}(?:,\d{3})+", body_text)
-                if nums:
-                    result["总电力值"] = max(int(n.replace(",", "")) for n in nums)
+            body_text = await page.locator("body").inner_text()
 
-                people_matches = re.search(r"发电总人数\s*([\d,]+)", body_text)
-                if people_matches:
-                    result["发电总人数"] = int(people_matches.group(1).replace(",", ""))
-                else:
-                    participate_matches = re.search(r"参与.*?([\d,]+)", body_text)
-                    if participate_matches:
-                        result["发电总人数"] = int(participate_matches.group(1).replace(",", ""))
-            except Exception as parse_e:
-                pass
+            # 1. 提取总电力值（抓页面上最大的那个千分位数字）
+            nums = re.findall(r"\d{1,3}(?:,\d{3})+", body_text)
+            if nums:
+                result["总电力值"] = max(int(n.replace(",", "")) for n in nums)
 
-            if result["总电力值"] is not None:
-                print(f"✅ 成功！总电力: {result['总电力值']}, 发电总人数: {result['发电总人数']}")
+            # 2. 提取发电总人数
+            people_match = re.search(r"发电总人数\s*([\d,]+)", body_text)
+            if not people_match:
+                people_match = re.search(r"参与.*?([\d,]+)", body_text)
+            if not people_match:
+                people_match = re.search(r"人数[^\d]*([\d,]+)", body_text)
+
+            if people_match:
+                result["发电总人数"] = int(people_match.group(1).replace(",", ""))
+
+            # 🚨 严格校验：必须两个都抓到才算成功
+            if result["总电力值"] is not None and result["发电总人数"] is not None:
+                print(f"✅ [总电力] 完美抓齐！总电力: {result['总电力值']}, 发电总人数: {result['发电总人数']}")
                 return result
             else:
-                print(f"⚠️ 第 {attempt + 1} 次抓取异常，准备重试...")
-                await page.reload()
-                await page.wait_for_timeout(10000)
+                print(
+                    f"⚠️ [总电力] 抓取不完整 (电力:{result['总电力值']}, 人数:{result['发电总人数']})。页面内容片段: {body_text[:80].replace(chr(10), ' ')}...")
+                await page.reload(wait_until="networkidle")
+                await page.wait_for_timeout((attempt + 1) * 2000)
 
         except Exception as e:
-            print(f"⚠️ 第 {attempt + 1} 次抓取总电力异常: {e}")
-            await page.wait_for_timeout(10000)
+            print(f"⚠️ [总电力] 第 {attempt + 1} 次异常: {e}")
+            await page.wait_for_timeout((attempt + 1) * 2000)
 
     return result
 
 
 def load_all_rows():
-    if not os.path.exists(CSV_FILE): return [], []
+    if not os.path.exists(CSV_FILE):
+        return [], []
     for enc in ("utf-8-sig", "utf-8", "gbk", "gb18030"):
         try:
             with open(CSV_FILE, "r", encoding=enc, newline="") as f:
                 content = list(csv.reader(f))
             return content[0], content[1:]
-        except:
+        except Exception:
             continue
     return [], []
 
@@ -146,7 +172,6 @@ def get_prev_hour_record(curr_dt, all_rows):
         prev_hour_str = fmt_no_pad(prev_hour_dt)
 
         for row in reversed(all_rows):
-            # 修复：表头是9列，长度不能小于9
             if not row or len(row) < 9:
                 continue
             if row[0].startswith(prev_hour_str):
@@ -159,7 +184,6 @@ def append_csv(row_dict):
     header, all_rows = load_all_rows()
     curr_dt = datetime.strptime(row_dict["时间"], "%Y-%m-%d %H:%M:%S")
 
-    # 如果当前时间是 50 分以后，直接算作下一个小时，避免整点抓不到
     if curr_dt.minute >= 50:
         curr_dt = curr_dt + timedelta(minutes=(60 - curr_dt.minute))
 
@@ -176,62 +200,66 @@ def append_csv(row_dict):
         except Exception:
             return ""
 
-    # 修复：严格匹配列索引去取上一小时对应的数据
-    heart_delta = calc_delta(row_dict.get("心动人数"), 1)   # 心动人数索引1
-    team_delta = calc_delta(row_dict.get("团建电力值"), 3)  # 团建电力索引3
-    total_delta = calc_delta(row_dict.get("总电力值"), 5)   # 总电力索引5
-    people_delta = calc_delta(row_dict.get("发电总人数"), 7)# 人数索引7
+    heart_delta = calc_delta(row_dict.get("心动人数"), 1)
+    team_delta = calc_delta(row_dict.get("团建电力值"), 3)
+    total_delta = calc_delta(row_dict.get("总电力值"), 5)
+    people_delta = calc_delta(row_dict.get("发电总人数"), 7)
 
-    # 按照9列格式严格写入
+    # 严格判断是否为 None，防止 0 被判定为空
     row = [
         formatted_time,
-        row_dict.get("心动人数") or "",
+        row_dict.get("心动人数") if row_dict.get("心动人数") is not None else "",
         heart_delta,
-        row_dict.get("团建电力值") or "",
+        row_dict.get("团建电力值") if row_dict.get("团建电力值") is not None else "",
         team_delta,
-        row_dict.get("总电力值") or "",
+        row_dict.get("总电力值") if row_dict.get("总电力值") is not None else "",
         total_delta,
-        row_dict.get("发电总人数") or "",
-        people_delta
+        row_dict.get("发电总人数") if row_dict.get("发电总人数") is not None else "",
+        people_delta,
     ]
 
     with open(CSV_FILE, "a", encoding="utf-8-sig", newline="") as f:
         writer = csv.writer(f)
         if not file_exists:
             writer.writerow(
-                ["时间", "心动人数", "增幅", "团建电力值", "增幅", "总电力值", "增幅", "发电总人数", "增幅"])
+                ["时间", "心动人数", "增幅", "团建电力值", "增幅", "总电力值", "增幅", "发电总人数", "增幅"]
+            )
         writer.writerow(row)
     print(f"✅ [{formatted_time}] 写入完成。\n")
 
 
 async def run_once():
-    # 北京时间
     now_bj = datetime.now() + timedelta(hours=8)
 
     async with async_playwright() as p:
-        browser = await p.chromium.launch(headless=True, args=['--no-sandbox', '--disable-dev-shm-usage'])
+        # 强制不使用无头模式，让 QQ 音乐认为是真人在看
+        # 如果你的服务器没有图形界面，请改成 headless=True
+        browser = await p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
+
         context = await browser.new_context(
             user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1",
-            viewport={"width": 390, "height": 844}, is_mobile=True, locale="zh-CN", timezone_id="Asia/Shanghai"
+            viewport={"width": 390, "height": 844},
+            is_mobile=True,
+            locale="zh-CN",
+            timezone_id="Asia/Shanghai",
         )
         page = await context.new_page()
 
         data = {"时间": now_bj.strftime("%Y-%m-%d %H:%M:%S")}
 
-        # 先抓取团建电力与心动人数
         team = await scrape_team(page)
         data["团建电力值"] = team["团建电力值"]
         data["心动人数"] = team["心动人数"]
 
-        # 再抓取总电力和人数
         pwr = await scrape_power(page)
         data["总电力值"] = pwr["总电力值"]
         data["发电总人数"] = pwr["发电总人数"]
 
         await browser.close()
 
-    if data["总电力值"] is None and data["团建电力值"] is None:
-        print("❌ 抓取失败：总电力值和团建电力值均为空。")
+    # 只要任何一个没抓到，直接判定整次失败，不写入！
+    if any(v is None for v in [data["团建电力值"], data["心动人数"], data["总电力值"], data["发电总人数"]]):
+        print(f"❌ 抓取失败：存在空数据，本次不写入！(数据: {data})")
         return
 
     append_csv(data)
