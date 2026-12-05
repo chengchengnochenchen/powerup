@@ -7,7 +7,9 @@ from playwright.async_api import async_playwright
 
 # ============ 配置 ============
 URL_POWER = "https://y.qq.com/tmead/promotion/h5/powering/1793152992875?_hidehd=1&_miniplayer=1&adtag=share_task&singerId=6665073&p_share=w2pZEizuC5V-xTHRIivoTwD_5f_DMRfGNgTtS7isP_4&hosteuin=oiEqow6FoiCA7n**&ADTAG=wxfshare"
-URL_TEAM = "https://y.qq.com/tmead/promotion/h5/team-activity/detail?_hidehd=1&_miniplayer=1&adtag=ccsszd&singerId=6665073&activityId=17950803893335&searchid=126207998870504291,&hosteuin=7wEPNKcz7ioi&ADTAG=wxfshare"
+
+# 【已更新】你提供的最新团建链接
+URL_TEAM = "https://y.qq.com/tmead/promotion/h5/team-activity/detail?_hidehd=1&_miniplayer=1&adtag=ccsszd&singerId=6665073&activityId=17963810212259&searchid=127701357611266341,&hosteuin=oiEqow6FoiCA7n**&ADTAG=wxfshare"
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CSV_FILE = os.path.join(BASE_DIR, "power_data.csv")
@@ -21,7 +23,6 @@ async def scrape_team(page):
     for attempt in range(max_retries):
         try:
             print(f"🎯 [团建] 第 {attempt + 1}/{max_retries} 次尝试抓取...")
-            # 增加 cache-bust 确保拿到最新数据
             await page.goto(URL_TEAM, wait_until="networkidle", timeout=90000)
 
             try:
@@ -29,7 +30,7 @@ async def scrape_team(page):
             except Exception:
                 pass
 
-            # 【关键】死等：必须同时看到“团建电力”格式和“心动”字样
+            # 死等：必须同时看到“团建电力”格式和“心动”字样
             try:
                 await page.wait_for_function(
                     """() => {
@@ -52,14 +53,13 @@ async def scrape_team(page):
                 best = max(matches, key=lambda x: int(x[0].replace(",", "")))
                 result["团建电力值"] = int(best[0].replace(",", ""))
 
-            # 2. 提取心动人数（极其宽泛的匹配：只要“心动”附近有数字就抓）
+            # 2. 提取心动人数
             heart_match = re.search(r"([\d,]+)\s*人\s*本团今日心动", body_text)
             if not heart_match:
                 heart_match = re.search(r"本团今日心动[^\d]*([\d,]+)", body_text)
             if not heart_match:
                 heart_match = re.search(r"心动人数[^\d]*([\d,]+)", body_text)
             if not heart_match:
-                # 终极兜底：如果页面上有“心动”二字，且后面一长串文本里有带逗号的数字，优先抓最大的
                 heart_section = re.search(r"心动(.{0,50})", body_text, re.DOTALL)
                 if heart_section:
                     nums = re.findall(r"\d{1,3}(?:,\d{3})+", heart_section.group(1))
@@ -101,7 +101,7 @@ async def scrape_power(page):
             except Exception:
                 pass
 
-            # 【关键】死等：必须同时看到“发电总人数”和 千分位大数字
+            # 死等：必须同时看到“发电总人数”和 千分位大数字
             try:
                 await page.wait_for_function(
                     """() => {
@@ -118,7 +118,7 @@ async def scrape_power(page):
 
             body_text = await page.locator("body").inner_text()
 
-            # 1. 提取总电力值（抓页面上最大的那个千分位数字）
+            # 1. 提取总电力值
             nums = re.findall(r"\d{1,3}(?:,\d{3})+", body_text)
             if nums:
                 result["总电力值"] = max(int(n.replace(",", "")) for n in nums)
@@ -231,38 +231,56 @@ def append_csv(row_dict):
 async def run_once():
     now_bj = datetime.now() + timedelta(hours=8)
 
-    async with async_playwright() as p:
-        # 强制不使用无头模式，让 QQ 音乐认为是真人在看
-        # 如果你的服务器没有图形界面，请改成 headless=True
-        browser = await p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
+    # 【终极保险】最多尝试 3 个整轮（如果第一轮有数据没抓到，重新开浏览器从头抓）
+    max_global_rounds = 3
+    final_data = {}
 
-        context = await browser.new_context(
-            user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1",
-            viewport={"width": 390, "height": 844},
-            is_mobile=True,
-            locale="zh-CN",
-            timezone_id="Asia/Shanghai",
-        )
-        page = await context.new_page()
+    for global_round in range(max_global_rounds):
+        print(f"\n================ 开始第 {global_round + 1}/{max_global_rounds} 轮全局抓取 ================")
 
-        data = {"时间": now_bj.strftime("%Y-%m-%d %H:%M:%S")}
+        async with async_playwright() as p:
+            browser = await p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
 
-        team = await scrape_team(page)
-        data["团建电力值"] = team["团建电力值"]
-        data["心动人数"] = team["心动人数"]
+            context = await browser.new_context(
+                user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1",
+                viewport={"width": 390, "height": 844},
+                is_mobile=True,
+                locale="zh-CN",
+                timezone_id="Asia/Shanghai",
+            )
+            page = await context.new_page()
 
-        pwr = await scrape_power(page)
-        data["总电力值"] = pwr["总电力值"]
-        data["发电总人数"] = pwr["发电总人数"]
+            # 注意：这里每次重新抓，时间都用当前时间
+            data = {"时间": (datetime.now() + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M:%S")}
 
-        await browser.close()
+            team = await scrape_team(page)
+            data["团建电力值"] = team["团建电力值"]
+            data["心动人数"] = team["心动人数"]
 
-    # 只要任何一个没抓到，直接判定整次失败，不写入！
-    if any(v is None for v in [data["团建电力值"], data["心动人数"], data["总电力值"], data["发电总人数"]]):
-        print(f"❌ 抓取失败：存在空数据，本次不写入！(数据: {data})")
-        return
+            pwr = await scrape_power(page)
+            data["总电力值"] = pwr["总电力值"]
+            data["发电总人数"] = pwr["发电总人数"]
 
-    append_csv(data)
+            await browser.close()
+
+        # 检查这轮是否全抓齐了
+        if any(v is None for v in [data["团建电力值"], data["心动人数"], data["总电力值"], data["发电总人数"]]):
+            print(f"❌ 第 {global_round + 1} 轮未抓齐，数据缺失: {data}")
+            print("🔄 准备重新开启浏览器，进行下一轮尝试...")
+            # 全局重试前先休息 5 秒
+            await asyncio.sleep(5)
+            continue
+        else:
+            # 全抓齐了！跳出循环
+            print("🎉 恭喜！所有数据均已成功抓齐！")
+            final_data = data
+            break
+
+    # 只有所有数据全部齐了，才会写入 CSV
+    if final_data:
+        append_csv(final_data)
+    else:
+        print(f"❌ 经过 {max_global_rounds} 轮全局重试，依然存在漏抓，本次放弃写入以避免污染数据。")
 
 
 if __name__ == "__main__":
