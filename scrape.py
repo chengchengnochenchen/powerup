@@ -9,7 +9,7 @@ from playwright.async_api import async_playwright
 URL_POWER = "https://y.qq.com/tmead/promotion/h5/powering/1793152992875?_hidehd=1&_miniplayer=1&adtag=share_task&singerId=6665073&p_share=w2pZEizuC5V-xTHRIivoTwD_5f_DMRfGNgTtS7isP_4&hosteuin=oiEqow6FoiCA7n**&ADTAG=wxfshare"
 
 # 【已更新】你提供的最新团建链接
-URL_TEAM = "https://y.qq.com/tmead/promotion/h5/team-activity/detail?_hidehd=1&_miniplayer=1&adtag=ccsszd&singerId=6665073&activityId=17963810212259&searchid=127701357611266341,&hosteuin=oiEqow6FoiCA7n**&ADTAG=wxfshare"
+URL_TEAM = "https://y.qq.com/tmead/promotion/h5/team-activity/detail?_hidehd=1&_miniplayer=1&adtag=ccsszd&singerId=6665073&activityId=17964896774135&searchid=11657654606042371421,&hosteuin=oK6kowEAoK4z7K-5NKvPoeSk7n**&ADTAG=wxfshare"
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CSV_FILE = os.path.join(BASE_DIR, "power_data.csv")
