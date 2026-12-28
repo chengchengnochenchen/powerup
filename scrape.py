@@ -1,39 +1,39 @@
-import asyncio
-import csv
-import os
-import re
-from datetime import datetime, timedelta
-from playwright.async_api import async_playwright
+import asyncio asyncio
+导入 csv csv
+导入 os os
+导入 re re
+from datetime import datetime, timedelta datetime import datetime, timedelta
+from playwright.async_api import async_playwright playwright.async_api import async_playwright
 
 # ============ 配置 ============
-URL_POWER = "https://y.qq.com/tmead/promotion/h5/powering/1793152992875?_hidehd=1&_miniplayer=1&adtag=share_task&singerId=6665073&p_share=w2pZEizuC5V-xTHRIivoTwD_5f_DMRfGNgTtS7isP_4&hosteuin=oiEqow6FoiCA7n**&ADTAG=wxfshare"
+URL_POWER = "https://y.qq.com/tmead/promotion/h5/powering/1793152992875?_hidehd=1&_miniplayer=1&adtag=share_task&singerId=6665073&p_share=w2pZEizuC5V-xTHRIivoTwD_5f_DMRfGNgTtS7isP_4&hosteuin=oiEqow6FoiCA7n**&ADTAG=wxfshare""https://y.qq.com/tmead/promotion/h5/powering/1793152992875?_hidehd=1&_miniplayer=1&adtag=share_task&singerId=6665073&p_share=w2pZEizuC5V-xTHRIivoTwD_5f_DMRfGNgTtS7isP_4&hosteuin=oiEqow6FoiCA7n**&ADTAG=wxfshare"
 
 # 【已更新】你提供的最新团建链接
-URL_TEAM = "https://y.qq.com/tmead/promotion/h5/team-activity/detail?_hidehd=1&_miniplayer=1&adtag=ccsszd&singerId=6665073&activityId=17977691478335&searchid=11662829552006574791,&hosteuin=oK6kowEAoK4z7K-5NKvPoeSk7n**&ADTAG=wxfshare"
+URL_TEAM = "https://y.qq.com/tmead/promotion/h5/team-activity/detail?_hidehd=1&_miniplayer=1&adtag=ccsszd&singerId=6665073&activityId=17983754836559&searchid=761938442907626,&hosteuin=7wEPNKcz7ioi&ADTAG=wxfshare"
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-CSV_FILE = os.path.join(BASE_DIR, "power_data.csv")
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))path.dirname(os.path.abspath(__file__))
+CSV_FILE = os.path.join(BASE_DIR, "power_data.csv")path.join(BASE_DIR, "power_data.csv")
 
 
-async def scrape_team(page):
-    """抓取团建电力值 和 本团今日心动人数 (全都要)"""
-    result = {"团建电力值": None, "心动人数": None}
-    max_retries = 5
+异步函数 scrape_team(page): def scrape_team(page):
+    “抓取团建电力值 和 本团今日心动人数（全都要）”"""抓取团建电力值 和 本团今日心动人数 (全都要)"""
+    result = {"团建电力值": None, "心动人数": None}{"团建电力值": None, "心动人数": None}
+    最大重试次数 = 55
 
-    for attempt in range(max_retries):
-        try:
-            print(f"🎯 [团建] 第 {attempt + 1}/{max_retries} 次尝试抓取...")
-            await page.goto(URL_TEAM, wait_until="networkidle", timeout=90000)
+    for attempt in range(max_retries):for attempt in range(max_retries):
+        try:try:
+            print(f"🎯 [团建] 第 {attempt + 1}/{max_retries} 次尝试抓取...")print(f"🎯 [团建] 第 {attempt + 1}/{max_retries} 次尝试抓取...")
+            await page.goto(URL_TEAM, wait_until="networkidle", timeout=90000)await page.goto(URL_TEAM, wait_until="networkidle", timeout=90000)
 
-            try:
-                await page.wait_for_selector("body", timeout=15000)
-            except Exception:
-                pass
+            尝试：try:
+                等待页面选择器“body”，超时15000await page.wait_for_selector("body", timeout=15000)
+            except Exception:except Exception:
+                通过pass
 
-            # 死等：必须同时看到“团建电力”格式和“心动”字样
-            try:
-                await page.wait_for_function(
-                    """() => {
+            # 死等：必须同时看到“团建电力”格式和“心动”字样# 死等：必须同时看到“团建电力”格式和“心动”字样
+            尝试：try:
+                等待页面函数await page.wait_for_function(
+                    """() => {"""() => {
                         const body = document.body ? document.body.innerText : '';
                         if (!body) return false;
                         const hasTeamPower = /\\d{1,3}(?:,\\d{3})+\\s*\\/\\s*\\d{1,3}(?:,\\d{3})+/.test(body);
