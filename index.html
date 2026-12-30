@@ -92,7 +92,7 @@
         .up { color: #e74c3c; }
         .down { color: #27ae60; }
 
-        /* 新增：近七天表格中的日期列、周几列 */
+        /* 近七天表格样式 */
         .week-date { font-size: 12px; color: #555; }
         .week-weekday { font-size: 12px; color: #D35400; font-weight: bold; }
         .week-total-up { color: #e74c3c; font-weight: bold; }
@@ -154,22 +154,20 @@
             </div>
         </div>
 
-        <!-- 新增表格：近七天日增幅与日心动人数统计 -->
+        <!-- 新增表格：近七天日增幅与日心动人数统计（日期与周几合并） -->
         <div class="card table-card">
             <h3 class="table-header-title">近七天日增幅与日心动人数统计</h3>
             <div class="table-scroll-box">
                 <table id="weekSummaryTable">
                     <thead>
                         <tr>
-                            <th>日期</th>
-                            <th>周几</th>
+                            <th>日期（周几）</th>
                             <th>日总电增幅</th>
                             <th>日团建增幅</th>
                             <th>日心动人数</th>
-                            <th>较前日心动变化</th>
                         </tr>
                     </thead>
-                    <tbody><tr><td colspan="6" style="text-align:center;">数据加载中...</td></tr></tbody>
+                    <tbody><tr><td colspan="4" style="text-align:center;">数据加载中...</td></tr></tbody>
                 </table>
             </div>
         </div>
@@ -231,10 +229,10 @@
             return dt.toISOString().split('T')[0];
         }
 
-        // 新增：根据日期字符串返回中文周几
-        function getWeekdayCN(dateStr) {
+        // 根据日期字符串返回中文周几（数字形式如 一、二、三...）
+        function getWeekdayNumCN(dateStr) {
             const dt = new Date(dateStr + 'T00:00:00');
-            const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+            const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
             return weekdays[dt.getDay()];
         }
 
@@ -367,7 +365,7 @@
             }
         }
 
-        // 新增：渲染近七天日统计表格（含周几列）
+        // 渲染近七天日统计表格（日期与周几合并为 日期（周几），删除最后一列）
         function renderWeekSummaryTable() {
             const tbody = document.querySelector('#weekSummaryTable tbody');
             if (!tbody) return;
@@ -378,12 +376,9 @@
             const recentDates = sortedDates.slice(0, 7);
 
             if (recentDates.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#999; padding:20px;">暂无数据</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:#999; padding:20px;">暂无数据</td></tr>';
                 return;
             }
-
-            // 用于存储每天的心动人数（当天最后一个有效值）
-            const heartMap = {};
 
             recentDates.forEach(date => {
                 // 计算当天日总电增幅（sum totalDelta）
@@ -404,21 +399,6 @@
                         dayHeart = globalDataMap[date][lastKey]?.heart || 0;
                     }
                 }
-                heartMap[date] = dayHeart;
-
-                // 计算较前日心动变化（需要前一天数据）
-                const prevDate = new Date(new Date(date).getTime() - 86400000).toISOString().split('T')[0];
-                let heartChangeHtml = '-';
-                if (heartMap[prevDate] !== undefined) {
-                    const diff = dayHeart - heartMap[prevDate];
-                    if (diff > 0) {
-                        heartChangeHtml = `<span class="week-heart-up">+${formatNum(diff)}</span>`;
-                    } else if (diff < 0) {
-                        heartChangeHtml = `<span class="week-heart-down">${formatNum(diff)}</span>`;
-                    } else {
-                        heartChangeHtml = '0';
-                    }
-                }
 
                 // 格式化日总电增幅
                 const totalDeltaHtml = dayTotalDelta > 0 
@@ -433,17 +413,15 @@
                 // 格式化日心动人数
                 const heartHtml = `<span class="week-heart">${formatNum(dayHeart)}</span>`;
 
-                // 周几
-                const weekdayHtml = `<span class="week-weekday">${getWeekdayCN(date)}</span>`;
+                // 合并日期与周几：日期（一）
+                const dateWithWeekdayHtml = `<span class="week-date">${date}</span> <span class="week-weekday">（${getWeekdayNumCN(date)}）</span>`;
 
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
-                    <td class="week-date">${date}</td>
-                    <td>${weekdayHtml}</td>
+                    <td>${dateWithWeekdayHtml}</td>
                     <td>${totalDeltaHtml}</td>
                     <td>${powerDeltaHtml}</td>
                     <td>${heartHtml}</td>
-                    <td>${heartChangeHtml}</td>
                 `;
                 tbody.appendChild(tr);
             });
@@ -491,7 +469,7 @@
                     todayTotalDeltaGlobal = getSeriesData(allDates[0], 'totalDelta').reduce((a,b)=>a+(b||0),0);
                     
                     renderLiveTable(globalAllRows.slice(-10).reverse());
-                    renderWeekSummaryTable(); // 渲染近七天统计表格（含周几）
+                    renderWeekSummaryTable(); // 渲染近七天统计表格
                     
                     const selector = document.getElementById('dateSelector');
                     allDates.forEach(date => {
